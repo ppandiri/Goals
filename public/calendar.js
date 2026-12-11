@@ -1,4 +1,4 @@
-import { dateKey, monday, paused, scheduled, shiftDay } from './tracker.js';
+import { checkinDue, dateKey, goalComplete, monday, paused, shiftDay } from './tracker.js';
 import { reminderToday } from './planner.js';
 
 export function calendarDays(selected, mode) {
@@ -40,9 +40,9 @@ export function dayAgenda(state, day) {
     if (item.due === day) add(item, item.checked ? 'Completed' : 'Due');
     if (day >= state.week) {
       if (item.type === 'goal') {
-        const due = item.cadence === 'daily' ? scheduled(item, day) : item.cadence === 'weekly' ? endWeek :
-          item.cadence === 'monthly' ? day.slice(0,7) !== next.slice(0,7) : day.slice(0,4) !== next.slice(0,4);
-        if (due) add(item, item.cadence + ' goal');
+        if (item.horizon === day) add(item, goalComplete(item) ? 'Goal reached' : 'Goal target date');
+        if (checkinDue(item, day) === day) add(item, 'Goal check-in due');
+        for (const step of item.milestones || []) if (step.doneOn === day) add(item, 'Milestone: ' + step.title);
       } else if (endWeek && ['task','minimum','maximum'].includes(item.type)) add(item, 'Weekly review');
       if (reminderToday(item, day)) add(item, item.reminder.time + ' reminder');
     }

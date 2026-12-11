@@ -175,7 +175,7 @@ textarea {font:inherit;font-size:16px;color:var(--text);background:#232325;borde
 .form-fields .toggle-row {display:flex}
 .form-fields input[type=checkbox] {width:22px;min-height:22px;accent-color:var(--accent)}
 #weekday-options {display:flex;gap:4px;flex-wrap:wrap}
-#weekday-options label,.step-label {display:flex;gap:7px;align-items:center;min-height:44px}
+.step-label {display:flex;gap:7px;align-items:center;min-height:44px}
 #weekday-options label {min-width:49px}
 .step-label input {accent-color:var(--accent);width:19px;height:19px}
 .step-label {font-size:14px}
@@ -379,3 +379,28 @@ h1,h2,h3 {overflow-wrap:anywhere}
     padding:4px max(8px,env(safe-area-inset-right)) clamp(2px,env(safe-area-inset-bottom),34px) max(8px,env(safe-area-inset-left));
   }
 }
+
+/* Long-term goals: a vision line, milestones you check off, and a pace bar. */
+.goal-row {align-items:flex-start}
+.goal-row .item-copy {display:flex;flex-direction:column}
+.goal-vision {font-size:.8125rem;color:#c9c9d1;line-height:1.4;margin:2px 0 6px;overflow-wrap:anywhere}
+.goal-bar {margin-top:8px;height:6px}
+.goal-bar[data-status="behind"]::-webkit-progress-value,
+.goal-bar[data-status="overdue"]::-webkit-progress-value {background:var(--red)}
+.goal-bar[data-status="behind"]::-moz-progress-bar,
+.goal-bar[data-status="overdue"]::-moz-progress-bar {background:var(--red)}
+.goal-actions {display:flex;flex-wrap:wrap;gap:14px;margin-top:2px}
+.goal-checkin {flex:none;white-space:nowrap;padding:7px 15px;font-size:.8125rem;min-height:38px}
+.goal-summary-head {display:flex;align-items:baseline;gap:8px}
+.goal-summary-head .item-name {flex:1 1 auto;min-width:0}
+.goal-chip {flex:none;font-size:.6875rem;letter-spacing:.02em;text-transform:uppercase;padding:3px 8px;border-radius:30px;border:1px solid var(--border);color:#aaaab0;white-space:nowrap}
+.goal-chip.status-complete,.goal-chip.status-ahead {color:var(--accent);border-color:var(--accent)}
+.goal-chip.status-behind,.goal-chip.status-overdue {color:var(--red);border-color:var(--red)}
+.goal-summary .goal-vision {margin-top:4px}
+.goal-due {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:9px}
+.goal-due .item-meta {margin:0}
+#checkin-status-options {border:0;padding:0;margin:0}
+#checkin-status-options legend {font-size:.8125rem;color:#aaaab0;padding:0}
+#checkin-status-options label {display:flex;align-items:center;gap:8px;min-height:44px;font-size:.9375rem}
+#checkin-status-options input {accent-color:var(--accent);width:18px;height:18px;flex:none}
+#checkin-title {font-size:1.0625rem;font-weight:600;overflow-wrap:anywhere}

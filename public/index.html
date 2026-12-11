@@ -110,7 +110,7 @@
       </section>
       <section class="item-section" aria-labelledby="goals-heading">
         <div class="section-heading">
-          <h2 id="goals-heading">Goals</h2>
+          <h2 id="goals-heading">Long-term Goals</h2>
           <button class="text-button" type="button" data-add="goal"><svg><use href="#i-plus"/></svg>Add goal</button>
         </div>
         <ul id="goal-list" class="card item-list"></ul>
@@ -172,22 +172,25 @@
         <label id="start-field" hidden>Count days from<input type="date" name="start"></label>
         <label id="repeat-field">Repeat<select name="repeat"><option value="once">One-off</option><option value="weekly">Recurring weekly</option></select></label>
         <p id="type-hint" class="hint"></p>
+        <label id="target-field" hidden><span id="target-label">Target</span><input name="target" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1"></label>
+        <label id="vision-field" hidden>Vision <span class="hint">(what is true when this is done?)</span><textarea name="vision" maxlength="500" rows="3" placeholder="e.g. Three paying clients, a real website, and I can say what I sell in one sentence."></textarea></label>
         <div class="form-pair">
-          <label id="target-field" hidden><span id="target-label">Target</span><input name="target" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1"></label>
-          <label id="cadence-field" hidden>Reset<select name="cadence"><option value="daily">Daily</option><option value="weekly" selected>Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
+          <label id="horizon-field" hidden>Target date<input name="horizon" type="date"></label>
+          <label id="review-field" hidden>Check in<select name="review"><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="none">Never</option></select></label>
+        </div>
+        <label id="milestones-field" hidden>Milestones, one per line<textarea name="milestones" rows="5" placeholder="Pick a niche&#10;Build the site&#10;Land the first paying client"></textarea><small class="hint">Checking these off is what moves the goal forward. Up to 20.</small></label>
+        <div class="form-pair">
+          <label id="metric-field" hidden>Number to reach <span class="hint">(optional)</span><input name="metricTarget" type="number" inputmode="numeric" min="1" max="9999" step="1" placeholder="e.g. 500"></label>
+          <label id="unit-field" hidden>Unit <span class="hint">(optional)</span><input name="unit" maxlength="24" placeholder="e.g. miles"></label>
         </div>
         <label id="timer-mode-field" hidden>Timer rule<select name="timerMode"><option value="minimum">Time goal · at least</option><option value="maximum">Time limit · at most</option></select></label>
         <label id="duration-field" hidden>Target in minutes<input name="minutes" type="number" min="1" max="1440" step="1" value="60"></label>
         <label id="count-field" hidden>Current count<input name="count" type="number" inputmode="numeric" min="0" max="9999" step="1" value="0"></label>
-        <label id="unit-field" hidden>Unit <span class="hint">(optional)</span><input name="unit" maxlength="24" placeholder="e.g. pages, miles, sessions"></label>
         <details id="item-options"><summary>Planning options</summary><div class="option-fields">
           <label class="toggle-row"><span>Pin to Today</span><input name="pin" type="checkbox"></label>
           <label id="pause-field" hidden>Pause goal until<input name="resumeOn" type="date"><small class="hint">Tracking resumes on this date. Clear it to resume today.</small></label>
           <label id="due-field">Due date<input name="due" type="date"></label>
           <label id="steps-field">Subtasks, one per line<textarea name="steps" rows="3" placeholder="Write résumé&#10;Submit application"></textarea></label>
-          <label id="activity-field">Linked activity<input name="activity" list="activity-names" maxlength="60" placeholder="e.g. Reading"><datalist id="activity-names"></datalist><small class="hint">Goals with the same activity and unit share logged progress.</small></label>
-          <label id="schedule-field">Goal schedule<select name="schedule"><option value="daily">Every day</option><option value="weekdays">Selected weekdays</option><option value="alternate">Every other day</option></select></label>
-          <fieldset id="weekdays-field"><legend>Active weekdays</legend><div id="weekday-options"></div></fieldset>
           <label>Reminder time<input name="remindTime" type="time"></label>
           <label>Remind me<select name="remindDay"><option value="-1">Every day</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
           <button id="calendar-export" class="secondary" type="button">Export saved calendar reminder</button>
@@ -215,6 +218,22 @@
       <p id="log-error" role="alert" class="form-error"></p>
       <div id="log-history"></div>
     </div><div class="dialog-actions"><button class="primary" id="log-save">Save check-in</button></div>
+  </form></dialog>
+  <dialog id="checkin-dialog" aria-labelledby="checkin-heading"><form id="checkin-form">
+    <div class="dialog-heading"><h2 id="checkin-heading">Goal check-in</h2><button type="button" class="icon-button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="form-fields">
+      <p class="item-name" id="checkin-title"></p>
+      <p class="item-meta" id="checkin-detail"></p>
+      <fieldset id="checkin-status-options"><legend>How is this going?</legend>
+        <label><input type="radio" name="status" value="on-track" checked>On track</label>
+        <label><input type="radio" name="status" value="at-risk">At risk</label>
+        <label><input type="radio" name="status" value="stalled">Stalled</label>
+      </fieldset>
+      <label>What moved, and what is next?<textarea id="checkin-note" maxlength="500" rows="3" placeholder="e.g. Site is live. Next is writing the one-line pitch."></textarea></label>
+      <p class="hint">Check-ins stay on this device and in your backups.</p>
+      <p id="checkin-error" role="alert" class="form-error"></p>
+      <div id="checkin-history"></div>
+    </div><div class="dialog-actions"><button class="primary" id="checkin-save">Save check-in</button></div>
   </form></dialog>
   <dialog id="settings-dialog" aria-labelledby="settings-heading">
     <div class="dialog-heading"><h2 id="settings-heading">Settings</h2><button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>

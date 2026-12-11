@@ -1,9 +1,9 @@
-import { CADENCES, MAX_COUNT, MAX_ITEMS, TYPES, standalone, shiftDay, validCount, validDate, validIdentity, validTitle } from './tracker.js';
+import { MAX_COUNT, MAX_ITEMS, TYPES, standalone, shiftDay, validCount, validDate, validIdentity, validTitle } from './tracker.js';
 
 export function coachInput(state) {
   const items = state.items.filter(item => !standalone(item)).map(item => {
-    const { id, type, title, checked, recurring, target, count, cadence, unit } = item;
-    return { id, type, title, checked, recurring, target, count, cadence, unit };
+    const { id, type, title, checked, recurring, target, count } = item;
+    return { id, type, title, checked, recurring, target, count };
   });
   const history = state.history.filter(entry => !entry.simulated || entry.week === state.week).slice(-8)
     .map(({ week, simulated, percentage, tasks, habits }) => ({ week, simulated, percentage, tasks, habits }));
@@ -15,8 +15,7 @@ export function validCoachInput(data) {
     && data.items.every(item => validIdentity(item) && TYPES.includes(item.type) && !standalone(item)
       && (item.type === 'task'
         ? typeof item.checked === 'boolean' && typeof item.recurring === 'boolean'
-        : validCount(item.count) && validCount(item.target, item.type === 'maximum' ? 0 : 1))
-      && (item.type !== 'goal' || (CADENCES.includes(item.cadence) && typeof item.unit === 'string' && item.unit.length <= 24)))
+        : validCount(item.count) && validCount(item.target, item.type === 'maximum' ? 0 : 1)))
     && Array.isArray(data.history) && data.history.length <= 8 && data.history.every(entry => entry
       && validDate(entry.week) && typeof entry.simulated === 'boolean'
       && (entry.percentage === null || (Number.isInteger(entry.percentage) && entry.percentage >= 0 && entry.percentage <= 100))
@@ -65,7 +64,7 @@ export function localAdvice(input) {
   const adjustments = [];
   if (latest) {
     for (const item of input.items) {
-      if (item.type === 'task' || (item.type === 'goal' && item.cadence !== 'weekly')) continue;
+      if (item.type === 'task') continue;
       const recent = [0, 7, 14].map(offset =>
         byWeek.get(shiftDay(latest.week, -offset))?.habits.find(record =>
           record.id === item.id && record.type === item.type && record.target === item.target));
@@ -113,9 +112,8 @@ export function localAdvice(input) {
 }
 
 export function validSuggestion(item) {
-  return item && validTitle(item.title) && ['task', 'minimum', 'goal'].includes(item.type)
+  return item && validTitle(item.title) && ['task', 'minimum'].includes(item.type)
     && (item.type === 'task' || validCount(item.target, 1))
-    && (item.type !== 'goal' || CADENCES.includes(item.cadence))
     && validReason(item.reason);
 }
 

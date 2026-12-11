@@ -1,4 +1,4 @@
-import { dateKey, shiftDay } from './tracker.js';
+import { dateKey, goalComplete, shiftDay } from './tracker.js';
 
 export const pushDefaults = { timers: true, due: true, reminders: true, dueTime: '09:00' };
 
@@ -18,14 +18,9 @@ export function notificationRules(state, prefs) {
       if (item.checked && !(item.type === 'task' && item.recurring)) continue;
       let from = item.checked ? shiftDay(state.week, 7) : '';
       if (item.type === 'minimum' && item.count >= item.target) from = shiftDay(state.week, 7);
-      if (item.type === 'goal' && item.count >= item.target) {
-        const next = new Date(item.period + 'T12:00:00');
-        if (item.cadence === 'yearly') next.setFullYear(next.getFullYear()+1);
-        else if (item.cadence === 'monthly') next.setMonth(next.getMonth()+1);
-        else next.setDate(next.getDate()+(item.cadence === 'weekly' ? 7 : 1));
-        from = dateKey(next);
-      }
-      const rule = item.cadence === 'daily' ? item.schedules?.at(-1) : null;
+      // A goal stops reminding once it is reached or its target date has passed.
+      if (item.type === 'goal' && (goalComplete(item) || item.horizon < dateKey())) continue;
+      const rule = item.type === 'goal' ? null : item.schedules?.at(-1);
       add('reminder', { time: item.reminder.time, weekday: item.reminder.weekday, from,
         pauseUntil: (item.pauses || []).reduce((latest, p) => p.until > latest ? p.until : latest, ''),
         schedule: rule ? { from: rule.from, mode: rule.mode, days: rule.days } : null });
