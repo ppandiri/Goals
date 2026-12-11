@@ -1,10 +1,11 @@
-const CACHE = 'weekly-shell-v8';
+const CACHE = 'weekly-shell-v17';
 const SHELL = [
   '/', '/styles.css', '/app.js', '/tracker.js', '/planner.js', '/calendar.js', '/coach-rules.js', '/app-guide.js', '/notifications.js', '/notification-rules.js', '/manifest.json',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', event => {
+  self.skipWaiting();
   event.waitUntil(caches.open(CACHE).then(cache =>
     cache.addAll(SHELL.map(path => new Request(path, { cache: 'reload' })))));
 });
@@ -22,8 +23,16 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   const path = event.request.mode === 'navigate' && url.pathname === '/' ? '/' : url.pathname;
   if (!SHELL.includes(path)) return;
-  // Use one coherent shell until the next worker installs and activates.
-  event.respondWith(caches.open(CACHE).then(async cache => (await cache.match(path)) || fetch(event.request)));
+  // Network first so a deploy shows up on the next launch; the cache keeps the app working offline.
+  event.respondWith(caches.open(CACHE).then(async cache => {
+    try {
+      const fresh = await fetch(event.request, { cache: 'no-cache' });
+      if (fresh.ok) cache.put(path, fresh.clone());
+      return fresh;
+    } catch {
+      return (await cache.match(path)) || Response.error();
+    }
+  }));
 });
 
 self.addEventListener('push', event => {

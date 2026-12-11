@@ -1,17 +1,17 @@
 import {initNotifications, drawPushSettings, syncNotifications} from './notifications.js';
 import { findGuide } from './app-guide.js';
 import {
-  paused, pauseUntil, archiveItem, restoreItem, configureTimer, controlTimer, millisecondsLeft, scheduled, restartOn, streakBest, todayItems, logActivity, STORAGE_KEY, MAX_ITEMS, MAX_COUNT, advance, dateKey, daysSince, standalone, displayDate, makeItem, meets, newState,
-  readBackup, removeItem, shiftDay, simulateWeek, validCount, weekLabel, weeklyScore
+  paused, pauseUntil, archiveItem, restoreItem, configureTimer, controlTimer, millisecondsLeft, restartOn, streakBest, todayItems, logActivity, STORAGE_KEY, MAX_ITEMS, MAX_COUNT, advance, dateKey, daysSince, standalone, displayDate, makeItem, meets, newState,
+  readBackup, removeItem, shiftDay, simulateWeek, validCount, weekLabel, weeklyScore,
+  GOAL_TEXT, CHECKIN_LABELS, addCheckin, checkinDue, endOfYear, goalProgress, milestoneList, nextCheckin, timeLeft, toggleMilestone
 } from './tracker.js';
 import { calendarDays, adjacentPeriod, dayAgenda } from './calendar.js';
-import { calendarFile, reminderToday, DAY_NAMES } from './planner.js';
-import { coachInput, localAdvice, validSuggestion } from './coach-rules.js';
+import { calendarFile, reminderToday } from './planner.js';
+import { CONFIRM_ACTIONS, applyCoachAction, coachInput, coachPlan, localAdvice, validSuggestion } from './coach-rules.js';
 
 const $ = id => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
 const TODAY = () => dateKey();
-const captions = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
 const itemDialog = $('item-dialog');
 const itemForm = $('item-form');
 const settingsDialog = $('settings-dialog');
@@ -26,8 +26,10 @@ let calendarMode = 'week';
 let calendarDay = TODAY();
 let cloudAdvice = null;
 let refreshing = false;
+let coachOffset = 0;
 let clock;
 let renderedDay;
+let checkinGoal = null;
 const expandedRows = new Set();
 
 function element(tag, className, label) {
@@ -155,7 +157,81 @@ function emptyRow(tag, iconName, title, detail) {
   return row;
 }
 
+// A goal's facts, without the pace verdict: milestones, its optional number, and the time left.
+function goalFacts(item, progress) {
+  const facts = [];
+  if (progress.total) facts.push(progress.done + ' of ' + progress.total + ' milestones');
+  if (item.metric) facts.push(item.metric.count + ' / ' + item.metric.target + (item.metric.unit ? ' ' + item.metric.unit : ''));
+  facts.push(timeLeft(progress.daysLeft));
+  return facts;
+}
+
+function checkinLine(entry) {
+  return displayDate(entry.day, { month: 'short', day: 'numeric', year: 'numeric' })
+    + ' · ' + CHECKIN_LABELS[entry.status] + (entry.note ? ' · ' + entry.note : '');
+}
+
+function progressBar(item, progress) {
+  const bar = element('progress', 'goal-bar');
+  bar.max = 100;
+  bar.value = Math.round(progress.fraction * 100);
+  bar.dataset.status = progress.status;
+  bar.setAttribute('aria-label', item.title + ' progress');
+  return bar;
+}
+
+function renderGoal(item) {
+  const today = TODAY();
+  const progress = goalProgress(item, today);
+  const due = checkinDue(item, today);
+  const row = element('li', 'item-row goal-row' + (progress.status === 'complete' ? ' done' : ''));
+  const copy = element('div', 'item-copy');
+  const details = element('details');
+  details.append(element('summary', 'item-name', item.title));
+  if (item.vision) details.append(element('p', 'goal-vision', item.vision));
+  for (const step of item.milestones || []) {
+    const label = element('label', 'step-label');
+    const check = element('input');
+    check.type = 'checkbox';
+    check.checked = step.done;
+    check.addEventListener('change', () => change((current, day) => {
+      const active = current.items.find(peer => peer.id === item.id);
+      if (!active) return;
+      toggleMilestone(active, step.title, check.checked, day);
+      announce(step.title + (check.checked ? ' done.' : ' reopened.'));
+    }));
+    label.append(check, document.createTextNode(step.title));
+    details.append(label);
+  }
+  const last = item.checkins?.at(-1);
+  if (last) details.append(element('p', 'hint private-history', checkinLine(last)));
+  const actions = element('div', 'goal-actions');
+  actions.append(button('text-button', 'Check in', '', () => openCheckin(item.id), 'checkin-' + item.id));
+  actions.append(button('text-button', item.metric ? 'Log progress and notes' : 'Notes', '', () => openLog(item.id)));
+  details.append(actions);
+  details.open = expandedRows.has(item.id);
+  details.addEventListener('toggle', () => {
+    if (!details.isConnected) return;
+    if (details.open) expandedRows.add(item.id); else expandedRows.delete(item.id);
+  });
+  const facts = goalFacts(item, progress);
+  facts.push(progress.label);
+  if (paused(item, today)) facts.push('Paused');
+  copy.append(details, element('p', 'item-meta', facts.join(' · ')), progressBar(item, progress));
+  // The prompt sits under the bar so a long title never has to share its line with a control.
+  if (due) {
+    const prompt = element('div', 'goal-due');
+    prompt.append(element('span', 'item-meta', 'Check-in due'),
+      button('secondary goal-checkin', 'Check in', '', () => openCheckin(item.id), 'checkin-' + item.id));
+    copy.append(prompt);
+  }
+  row.append(copy);
+  row.append(button('icon-button edit-button', 'Edit ' + item.title, 'edit', () => openEditor('goal', item.id), 'edit-' + item.id));
+  return row;
+}
+
 function renderItem(item) {
+  if (item.type === 'goal') return renderGoal(item);
   const row = element('li', 'item-row' + (item.checked ? ' done' : ''));
   const copy = element('div', 'item-copy');
 
@@ -181,8 +257,6 @@ function renderItem(item) {
     meta = (item.timerMode === 'maximum' ? 'Time limit · At most ' : 'Time goal · At least ') + item.duration / 60000 + ' min';
   } else if (item.type === 'since') {
     meta = 'Since ' + displayDate(item.start, { month: 'short', day: 'numeric', year: 'numeric' });
-  } else if (item.type === 'goal') {
-    meta = captions[item.cadence] + ' goal' + (item.unit ? ' · ' + item.unit : '') + (meets(item) ? ' · Met' : '');
   } else if (item.type === 'maximum') {
     meta = 'At most · ' + (item.count > item.target ? 'Exceeded' : item.count === item.target ? 'At limit' : 'Within limit');
   } else {
@@ -311,42 +385,70 @@ function renderWeek() {
   renderList('habit-list', state.items.filter(item => item.type === 'minimum' || item.type === 'maximum'),
     ['habit', 'No habits or limits yet', 'Track how often you want to do something or set a limit.']);
   renderList('goal-list', state.items.filter(item => item.type === 'goal'),
-    ['target', 'No goals yet', 'Set a daily, weekly, monthly, or yearly target.']);
+    ['target', 'No goals yet', 'Name something long-term. A year from now, what do you want to be true?']);
+}
+
+const COACH_CARDS = 3;
+
+// Run one coach action, re-deriving the plan first so a stale card can never change anything.
+function applyCard(card) {
+  if (card.action.type === 'open-checkin') return openCheckin(card.action.id);
+  if (card.action.type === 'open-editor') return openEditor('goal', card.action.id);
+  const confirmation = CONFIRM_ACTIONS[card.action.type];
+  if (confirmation && !window.confirm(confirmation)) return;
+  return change((current, today) => {
+    const live = coachPlan(current, today).find(candidate => candidate.key === card.key
+      && JSON.stringify(candidate.action) === JSON.stringify(card.action));
+    if (!live) return announce('That note no longer applies.');
+    try { announce(applyCoachAction(current, live.action, today)); }
+    catch (error) { window.alert(error.message); }
+  });
 }
 
 function renderCoach() {
-  const input = coachInput(state);
+  const input = coachInput(state, TODAY());
   const signature = JSON.stringify(input);
   const local = localAdvice(input);
   const advice = state.settings.cloud && cloudAdvice?.signature === signature ? cloudAdvice.advice : local;
-  $('coach-source').textContent = refreshing ? 'Refreshing…' : advice.source === 'cloud' ? 'Online coaching' : 'On-device coaching';
+  const reasons = new Map((advice.notes || []).map(note => [note.key, note.reason]));
+  const plan = coachPlan(state, TODAY());
+  const suggestions = advice.suggestions.filter(validSuggestion)
+    .filter(suggestion => !state.items.some(item => item.title.toLowerCase() === suggestion.title.trim().toLowerCase()));
+
+  // One rotating window over everything the coach has to say, so Refresh always moves on.
+  const pool = [...plan.map(card => ({ card })), ...suggestions.map(suggestion => ({ suggestion }))];
+  const shown = pool.length
+    ? Array.from({ length: Math.min(COACH_CARDS, pool.length) }, (_, index) => pool[(coachOffset + index) % pool.length])
+    : [];
+
+  const source = refreshing ? 'Refreshing…' : advice.source === 'cloud' ? 'Online coaching' : 'On-device coaching';
+  $('coach-source').textContent = pool.length > shown.length
+    ? source + ' · ' + shown.length + ' of ' + pool.length : source;
   $('coach-toggle').setAttribute('aria-expanded', String(state.settings.coachOpen));
   $('coach-body').hidden = !state.settings.coachOpen;
   $('refresh-coach').disabled = refreshing;
+
   const notes = [element('p', 'reflection', advice.reflection)];
-  for (const adjustment of advice.adjustments) {
-    const item = state.items.find(candidate => candidate.id === adjustment.id);
-    if (!item) continue;
-    const action = button('text-button', 'Apply', '', () => change(current => {
-      const active = current.items.find(candidate => candidate.id === adjustment.id);
-      const allowed = localAdvice(coachInput(current)).adjustments.some(candidate =>
-        candidate.id === adjustment.id && candidate.target === adjustment.target);
-      if (!active || !allowed) return;
-      active.target = adjustment.target;
-      announce(active.title + ' target updated to ' + adjustment.target + '.');
-    }), 'apply-' + item.id);
-    action.setAttribute('aria-label', 'Apply target for ' + item.title);
-    notes.push(adviceRow(item.title + ' · ' + item.target + ' → ' + adjustment.target, adjustment.reason, action));
+  for (const entry of shown) {
+    if (entry.card) {
+      const card = entry.card;
+      const action = button('text-button', card.label, '', () => applyCard(card), 'coach-' + card.key);
+      action.setAttribute('aria-label', card.label + ' · ' + card.title);
+      notes.push(adviceRow(card.title, reasons.get(card.key) || card.reason, action));
+    } else {
+      const suggestion = entry.suggestion;
+      const action = button('text-button', 'Add', '', () => change((current, today) => {
+        if (current.items.length >= MAX_ITEMS) return announce('Your list is full.');
+        if (current.items.some(item => item.title.toLowerCase() === suggestion.title.trim().toLowerCase())) return;
+        current.items.push(makeItem(suggestion, today));
+        announce(suggestion.title + ' added.');
+      }), 'suggest-' + suggestion.title);
+      action.setAttribute('aria-label', 'Add ' + suggestion.title);
+      notes.push(adviceRow(suggestion.title, suggestion.reason, action));
+    }
   }
-  for (const suggestion of advice.suggestions.filter(validSuggestion)) {
-    const action = button('text-button', 'Add', '', () => change((current, today) => {
-      if (current.items.length >= MAX_ITEMS) return announce('Your list is full.');
-      if (current.items.some(item => item.title.toLowerCase() === suggestion.title.trim().toLowerCase())) return;
-      current.items.push(makeItem(suggestion, today));
-      announce(suggestion.title + ' added.');
-    }), 'suggest-' + suggestion.title);
-    action.setAttribute('aria-label', 'Add ' + suggestion.title);
-    notes.push(adviceRow(suggestion.title, suggestion.reason, action));
+  if (!shown.length) {
+    notes.push(element('p', 'hint', 'Nothing to change right now. Finish a week and the coach will have more to work with.'));
   }
   $('coach-advice').replaceChildren(...notes);
 }
@@ -362,11 +464,12 @@ function adviceRow(title, detail, action) {
 async function refreshCoach() {
   if (refreshing) return;
   refreshing = true;
+  coachOffset += COACH_CARDS;
   await change(current => { current.settings.coachOpen = true; });
-  const input = coachInput(state);
+  const input = coachInput(state, TODAY());
   const signature = JSON.stringify(input);
   cloudAdvice = null;
-  if (!state.settings.cloud || !navigator.onLine || !input.items.length) {
+  if (!state.settings.cloud || !navigator.onLine || (!input.items.length && !input.plan.length)) {
     refreshing = false;
     renderCoach();
     announce('On-device coach notes refreshed.');
@@ -382,7 +485,7 @@ async function refreshCoach() {
     });
     if (response.ok) {
       const advice = await response.json();
-      if (advice.source === 'cloud' && Array.isArray(advice.adjustments) && Array.isArray(advice.suggestions)) {
+      if (advice.source === 'cloud' && Array.isArray(advice.suggestions)) {
         cloudAdvice = { signature, advice };
       }
     }
@@ -465,30 +568,54 @@ function renderProgress() {
     emptyRow('div', 'habit', 'No habits or limits yet', 'Add a habit or limit to start tracking its weekly streak.')
   ]));
 
+  const today = TODAY();
   const goals = state.items.filter(item => item.type === 'goal');
   const summaries = goals.map(item => {
+    const progress = goalProgress(item, today);
     const row = element('div', 'goal-summary');
-    const detail = captions[item.cadence] + ' · ' + item.count + ' / ' + item.target + (item.unit ? ' ' + item.unit : '');
-    const progress = element('progress');
-    progress.max = item.target;
-    progress.value = Math.min(item.count, item.target);
-    progress.setAttribute('aria-label', item.title + ' progress');
-    row.append(element('p', 'item-name', item.title), element('p', 'item-meta', detail), progress);
-    const previousWeek = history.get(shiftDay(state.week, -7));
-    const previous = item.cadence === 'weekly'
-      ? previousWeek?.habits.find(record => record.id === item.id)
-      : item.results.at(-1);
-    if (previous) {
-      const timestamp = item.cadence === 'weekly' ? previousWeek.week : previous.period;
-      const dateOptions = item.cadence === 'yearly' ? { year: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' };
-      row.append(element('p', 'item-meta', displayDate(timestamp, dateOptions) + ' · '
-        + previous.count + '/' + previous.target + ' · ' + (previous.count >= previous.target ? 'Met' : 'Missed')));
+    const head = element('div', 'goal-summary-head');
+    head.append(element('p', 'item-name', item.title),
+      element('span', 'goal-chip status-' + progress.status, progress.label));
+    row.append(head);
+    if (item.vision) row.append(element('p', 'goal-vision', item.vision));
+    row.append(progressBar(item, progress));
+    const facts = goalFacts(item, progress);
+    facts.push('Target ' + displayDate(item.horizon, { month: 'short', day: 'numeric', year: 'numeric' }));
+    if (paused(item, today)) facts.push('Paused');
+    row.append(element('p', 'item-meta', facts.join(' · ')));
+    const due = checkinDue(item, today);
+    const next = nextCheckin(item);
+    if (due) {
+      const prompt = element('p', 'item-meta goal-due');
+      prompt.append(document.createTextNode('Check-in due · '),
+        button('text-button', 'Check in', '', () => openCheckin(item.id), 'checkin-' + item.id));
+      row.append(prompt);
+    } else if (next) {
+      row.append(element('p', 'item-meta', 'Next check-in ' + displayDate(next, { month: 'short', day: 'numeric' })));
     }
+    const last = item.checkins?.at(-1);
+    if (last) row.append(element('p', 'item-meta', checkinLine(last)));
     return row;
   });
   $('goal-progress').replaceChildren(...(summaries.length ? summaries : [
-    emptyRow('div', 'target', 'No goals yet', 'Your active goals and latest results will appear here.')
+    emptyRow('div', 'target', 'No goals yet', 'Add a long-term goal to see its pace and check-ins here.')
   ]));
+}
+
+function openCheckin(id) {
+  const item = state.items.find(peer => peer.id === id);
+  if (!item || item.type !== 'goal') return;
+  checkinGoal = id;
+  const progress = goalProgress(item, TODAY());
+  $('checkin-title').textContent = item.title;
+  $('checkin-detail').textContent = [...goalFacts(item, progress), progress.label].join(' · ');
+  $('checkin-note').value = '';
+  $('checkin-error').textContent = '';
+  const previous = item.checkins?.at(-1)?.status || 'on-track';
+  for (const option of $('checkin-status-options').querySelectorAll('input')) option.checked = option.value === previous;
+  $('checkin-history').replaceChildren(...[...(item.checkins || [])].reverse().slice(0, 8)
+    .map(entry => element('p', 'hint private-history', checkinLine(entry))));
+  $('checkin-dialog').showModal();
 }
 
 function draw() {
@@ -505,15 +632,14 @@ function draw() {
   $('week-tab').setAttribute('aria-pressed', String(screen === 'week'));
   $('progress-tab').setAttribute('aria-pressed', String(screen === 'progress'));
   $('cloud-toggle').checked = state.settings.cloud;
-  $('simulate-week').disabled = !state.items.some(item =>
-    !standalone(item) && (item.type !== 'goal' || item.cadence === 'weekly' || item.cadence === 'daily'));
+  $('simulate-week').disabled = !state.items.some(item => !standalone(item));
   renderedDay = TODAY();
   if (screen === 'week') {
     renderWeek();
     renderCoach();
   } else if (screen === 'today') {
     $('today-date').textContent = displayDate(TODAY(), { weekday: 'long', month: 'short', day: 'numeric' });
-    renderList('today-list', todayItems(state, TODAY()), ['calendar', 'Nothing scheduled today', 'Add a due date, schedule a daily goal, or pin an item here.']);
+    renderList('today-list', todayItems(state, TODAY()), ['calendar', 'Nothing scheduled today', 'Add a due date, set a goal target date, or pin an item here.']);
     renderReminders();
   } else if (screen === 'calendar') {
     drawCalendar();
@@ -535,7 +661,7 @@ function setScreen(next) {
 function updateFields() {
   const type = fields.type.value;
   const isTask = type === 'task';
-  const noTally = type === 'timer' || isTask || type === 'since' || type === 'checklist';
+  const noTally = ['timer', 'task', 'since', 'checklist', 'goal'].includes(type);
   $('start-field').hidden = type !== 'since';
   fields.start.disabled = type !== 'since';
   fields.start.required = type === 'since';
@@ -550,15 +676,13 @@ function updateFields() {
   fields.minutes.disabled = type !== 'timer';
   fields.minutes.required = type === 'timer';
   $('steps-field').hidden = !['task','checklist'].includes(type);
-  $('activity-field').hidden = !isGoal;
-  $('schedule-field').hidden = !isGoal || fields.cadence.value !== 'daily';
-  $('weekdays-field').hidden = $('schedule-field').hidden || fields.schedule.value !== 'weekdays';
   fields.start.disabled ||= Boolean(openedItem && state.items.find(item => item.id === openedItem)?.previousStarts?.length);
   $('repeat-field').hidden = !isTask;
   $('target-field').hidden = noTally;
   $('count-field').hidden = noTally || !openedItem;
-  $('cadence-field').hidden = !isGoal;
-  $('unit-field').hidden = !isGoal;
+  for (const name of ['vision', 'horizon', 'milestones', 'metric', 'review', 'unit']) $(name + '-field').hidden = !isGoal;
+  fields.horizon.disabled = !isGoal;
+  fields.horizon.required = isGoal;
   fields.target.disabled = noTally;
   fields.count.disabled = noTally || !openedItem;
   fields.count.required = !fields.count.disabled;
@@ -573,7 +697,7 @@ function updateFields() {
     task: 'Completed one-offs are archived on Monday. Unfinished one-offs carry forward.',
     minimum: 'A weekly habit is met when you reach or pass the target.',
     maximum: 'The limit counts as met at or below the target.',
-    goal: 'Choose how much to do before the next reset.'
+    goal: 'A long-term outcome, not a weekly tally. Write what done looks like, pick a target date, and break it into milestones you can check off.'
   }[type];
 }
 
@@ -596,9 +720,13 @@ function openEditor(type = 'task', id = null) {
   fields.count.value = item?.count ?? 0;
   fields.count.dataset.initial = fields.count.value;
   $('save-item').disabled = false;
-  fields.cadence.value = item?.cadence ?? 'weekly';
-  fields.cadence.disabled = Boolean(item?.cadence);
-  fields.unit.value = item?.unit ?? '';
+  fields.vision.value = item?.vision ?? '';
+  fields.horizon.value = item?.horizon ?? endOfYear(TODAY());
+  fields.horizon.min = item?.started ?? TODAY();
+  fields.review.value = item?.review ?? 'monthly';
+  fields.milestones.value = (item?.milestones || []).map(step => step.title).join('\n');
+  fields.metricTarget.value = item?.metric?.target ?? '';
+  fields.unit.value = item?.metric?.unit ?? '';
   fields.pin.checked = Boolean(item?.pinned);
   fields.due.value = item?.due || (type === 'timer' && !item ? TODAY() : '');
   fields.minutes.value = item?.duration ? item.duration / 60000 : 60;
@@ -608,11 +736,6 @@ function openEditor(type = 'task', id = null) {
   fields.resumeOn.dataset.initial = fields.resumeOn.value;
   $('archive-item').hidden = !item;
   fields.steps.value = (item?.steps || []).map(step => step.title).join('\n');
-  fields.activity.value = item?.activity || '';
-  $('activity-names').replaceChildren(...[...new Set(state.items.map(peer => peer.activity).filter(Boolean))].map(name => new Option(name, name)));
-  const rule = item?.schedules?.at(-1);
-  fields.schedule.value = rule?.mode || 'daily';
-  for (const box of $('weekday-options').querySelectorAll('input')) box.checked = (rule?.days || [1,2,3,4,5]).includes(Number(box.value));
   fields.remindTime.value = item?.reminder?.time || '';
   fields.remindDay.value = item?.reminder?.weekday ?? -1;
   $('calendar-export').hidden = !item?.reminder;
@@ -635,15 +758,25 @@ itemForm.addEventListener('submit', async event => {
   const id = openedItem;
   const count = fields.count.value !== fields.count.dataset.initial ? Number(fields.count.value) : null;
   $('save-item').disabled = true;
-  const formItem = { title, type, target, timerMode: fields.timerMode.value, minutes: Number(fields.minutes.value), start: fields.start.value, recurring: fields.repeat.value === 'weekly', cadence: fields.cadence.value, unit: fields.unit.value.trim() };
-  const days = [...$('weekday-options').querySelectorAll('input:checked')].map(box => Number(box.value));
+  const milestones = fields.milestones.value.split('\n').map(line => line.trim()).filter(Boolean);
+  const formItem = { title, type, target, timerMode: fields.timerMode.value, minutes: Number(fields.minutes.value),
+    start: fields.start.value, recurring: fields.repeat.value === 'weekly', vision: fields.vision.value,
+    horizon: fields.horizon.value, review: fields.review.value, milestones,
+    metricTarget: fields.metricTarget.value, unit: fields.unit.value.trim() };
   const lines = fields.steps.value.split('\n').map(line => line.trim()).filter(Boolean);
-  if ((type === 'goal' && fields.cadence.value === 'daily' && fields.schedule.value === 'weekdays' && !days.length)
-    || (['checklist','task'].includes(type) && lines.some(line => line.length > 90))) {
-    $('item-error').textContent = 'Select at least one active weekday and keep each subtask under 91 characters.';
+  const reject = message => {
+    $('item-error').textContent = message;
     $('item-error').hidden = false;
     $('save-item').disabled = false;
-    return;
+  };
+  if (['checklist','task'].includes(type) && lines.some(line => line.length > 90)) {
+    return reject('Keep each subtask under 91 characters.');
+  }
+  if (type === 'goal') {
+    if (!formItem.horizon) return reject('Choose a target date for this goal.');
+    if (!id && formItem.horizon < TODAY()) return reject('Choose a target date today or later.');
+    if (milestones.length > 20) return reject('Keep a goal to 20 milestones or fewer.');
+    if (milestones.some(line => line.length > 90)) return reject('Keep each milestone under 91 characters.');
   }
   let error = '';
   await change((current, today) => {
@@ -656,11 +789,20 @@ itemForm.addEventListener('submit', async event => {
       item.title = title;
       if (item.type === 'task') item.recurring = formItem.recurring;
       else if (item.type === 'since') { if (!item.previousStarts?.length) item.start = formItem.start; }
+      else if (item.type === 'goal') {
+        item.vision = formItem.vision.trim().slice(0, GOAL_TEXT);
+        if (formItem.horizon >= item.started) item.horizon = formItem.horizon;
+        item.review = formItem.review;
+        item.milestones = milestoneList(formItem.milestones, item.milestones);
+        const reach = Number(formItem.metricTarget);
+        item.metric = validCount(reach, 1)
+          ? { unit: formItem.unit.slice(0, 24), target: reach, count: Math.min(item.metric?.count ?? 0, MAX_COUNT) }
+          : null;
+      }
       else if (!standalone(item)) {
         item.target = target;
         if (count !== null) item.count = count;
       }
-      if (item.type === 'goal') item.unit = formItem.unit;
     } else {
       if (current.items.length >= MAX_ITEMS) {
         error = 'The list is full. Remove an item before adding another.';
@@ -681,16 +823,6 @@ itemForm.addEventListener('submit', async event => {
       });
       if (item.steps.length) item.checked = item.steps.every(step => step.done);
     }
-    if (item.type === 'goal') {
-      item.activity = fields.activity.value.trim().toLowerCase();
-      if (item.cadence === 'daily') {
-        const mode = fields.schedule.value;
-        const prior = item.schedules?.at(-1);
-        if ((prior?.mode || 'daily') !== mode || (mode === 'weekdays' && String(days) !== String(prior?.days))) {
-          item.schedules = [...(item.schedules || []).filter(rule => rule.from < today), { from: today, mode, days }];
-        }
-      }
-    }
     item.reminder = fields.remindTime.value ? { time: fields.remindTime.value, weekday: Number(fields.remindDay.value) } : null;
   });
   $('save-item').disabled = false;
@@ -705,7 +837,7 @@ itemForm.addEventListener('submit', async event => {
   announce(id ? 'Item updated.' : 'Item added.');
 });
 
-for (const field of [fields.type, fields.cadence, fields.schedule]) field.addEventListener('change', updateFields);
+fields.type.addEventListener('change', updateFields);
 $('delete-item').addEventListener('click', async () => {
   const id = openedItem;
   if (!window.confirm('Delete this item? Finished weeks will stay in your history.')) return;
@@ -821,6 +953,9 @@ syncClock().then(() => {
   if (action) history.replaceState(null, '', '/');
 });
 if ('serviceWorker' in navigator) {
+  // When an updated worker takes over an already-controlled page, reload once to pick up the new shell.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); });
   navigator.serviceWorker.register('/sw.js').catch(() => {
     // The tracker remains usable online if the browser cannot install the worker.
   });
@@ -842,7 +977,7 @@ function renderReminders() {
 
 function logFields() {
   const item = state.items.find(peer => peer.id === $('log-item').value);
-  const tally = item && ['minimum','maximum','goal'].includes(item.type);
+  const tally = item && (['minimum','maximum'].includes(item.type) || (item.type === 'goal' && item.metric));
   $('log-amount-field').hidden = !tally;
   $('log-restart-field').hidden = item?.type !== 'since';
   $('log-save').disabled = !item;
@@ -892,14 +1027,6 @@ function initPlanner() {
   }
   $('guide-search').addEventListener('input', showGuide);
   showGuide();
-  DAY_NAMES.forEach((name, day) => {
-    const label = element('label');
-    const check = element('input');
-    check.type = 'checkbox';
-    check.value = day;
-    label.append(check, document.createTextNode(name.slice(0,3)));
-    $('weekday-options').append(label);
-  });
   $('today-tab').addEventListener('click', () => setScreen('today'));
   $('today-log').addEventListener('click', () => openLog());
   $('log-item').addEventListener('change', logFields);
@@ -918,6 +1045,20 @@ function initPlanner() {
     $('log-save').disabled = false;
     if (error) $('log-error').textContent = error;
     else { $('log-dialog').close(); announce('Check-in saved.'); }
+  });
+  $('checkin-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const id = checkinGoal;
+    const status = $('checkin-status-options').querySelector('input:checked')?.value;
+    let error = '';
+    $('checkin-save').disabled = true;
+    await change((current, today) => {
+      try { addCheckin(current, id, status, $('checkin-note').value, today); }
+      catch (exception) { error = exception.message; }
+    });
+    $('checkin-save').disabled = false;
+    if (error) $('checkin-error').textContent = error;
+    else { $('checkin-dialog').close(); announce('Check-in saved.'); }
   });
   $('calendar-export').addEventListener('click', () => {
     const item = state.items.find(peer => peer.id === openedItem);
@@ -984,7 +1125,7 @@ function drawArchive() {
         details.append(element('p','hint',dates[i] + ' – ' + dates[i + 1] + ' · ' + daysSince(dates[i], dates[i+1]) + ' days'));
       }
     }
-    for (const result of item.results || []) details.append(element('p','hint',result.period + ' · ' + result.count + '/' + result.target));
+    for (const entry of item.checkins || []) details.append(element('p','hint private-history',checkinLine(entry)));
     for (const note of item.notes || []) details.append(element('p','hint private-history',note.day + ' · ' + note.text));
     details.append(button('text-button', 'Restore', '', () => change((current, day) => {
       if (!restoreItem(current, item.id, day)) settingsMessage('Free a spot on your active list before restoring.');
@@ -1028,7 +1169,7 @@ function drawCalendar() {
     else if (active) row.append(button('text-button','Open','',() => openEditor(active.type,active.id)));
     return row;
   });
-  $('agenda').replaceChildren(...(rows.length ? rows : [emptyRow('li','calendar','Nothing scheduled','Items with a due date, goal schedule, or reminder appear here.')]));
+  $('agenda').replaceChildren(...(rows.length ? rows : [emptyRow('li','calendar','Nothing scheduled','Items with a due date, goal target date, or reminder appear here.')]));
 }
 
 function initCalendarAndTimers() {

@@ -38,7 +38,7 @@ svg.symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
 .switcher button { padding: 0 16px; min-width: 100px; font-size: 13px; font-weight: 600; border: 0; border-radius: 8px; color: #b2b2b7; background: transparent; }
 .switcher button[aria-pressed="true"] { background: #3a3a3d; color: var(--text); }
 
-.shell { padding-top: 36px; padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+.shell { padding-top: 36px; padding-bottom: calc(48px + clamp(0px, env(safe-area-inset-bottom), 34px)); }
 .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin: 0 0 22px; }
 .date-line { color: var(--accent); font-size: 13px; font-weight: 600; margin-bottom: 5px; }
 h1 { font-size: clamp(35px, 6vw, 49px); letter-spacing: -.057em; line-height: 1.05; font-weight: 730; }
@@ -75,7 +75,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 30px; }
 .coach-toggle[aria-expanded="true"] .coach-chevron { transform: rotate(90deg); }
 .coach-body { border-top: 1px solid var(--border); padding: 15px 16px 2px; }
 .reflection { color: #dedee2; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; margin-bottom: 10px; }
-.coach-advice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 7px; border-top: 1px solid var(--border); }
+.coach-advice { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-block: 11px; border-top: 1px solid var(--border); }
 .coach-advice strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .coach-advice p { font-size: 13px; color: #b5b5bb; margin-top: 4px; line-height: 1.4; overflow-wrap: anywhere; }
 
@@ -124,7 +124,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 30px; }
 .legend { margin: 12px 0 0 2px; gap: 13px; flex-wrap: wrap; }
 .goal-summary progress { margin-top: 9px; }
 
-dialog { background: var(--card); color: var(--text); border: 1px solid #4b4b4e; border-radius: 16px; padding: 0; width: min(calc(100% - 24px), 440px); max-height: calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+dialog { background: var(--card); color: var(--text); border: 1px solid #4b4b4e; border-radius: 16px; padding: 0; width: min(calc(100% - 24px), 440px); max-height: calc(100dvh - 26px - env(safe-area-inset-top) - clamp(0px, env(safe-area-inset-bottom), 34px)); }
 dialog::backdrop { background: #000a; }
 .dialog-heading { display: flex; justify-content: space-between; align-items: center; padding: 8px 11px 8px 18px; border-bottom: 1px solid #444447; }
 .form-fields, .settings-content { display: grid; gap: 13px; padding: 16px 18px; }
@@ -175,7 +175,7 @@ textarea {font:inherit;font-size:16px;color:var(--text);background:#232325;borde
 .form-fields .toggle-row {display:flex}
 .form-fields input[type=checkbox] {width:22px;min-height:22px;accent-color:var(--accent)}
 #weekday-options {display:flex;gap:4px;flex-wrap:wrap}
-#weekday-options label,.step-label {display:flex;gap:7px;align-items:center;min-height:44px}
+.step-label {display:flex;gap:7px;align-items:center;min-height:44px}
 #weekday-options label {min-width:49px}
 .step-label input {accent-color:var(--accent);width:19px;height:19px}
 .step-label {font-size:14px}
@@ -258,16 +258,16 @@ h1 {font-size:clamp(2rem,5vw,3.1rem);font-weight:660;letter-spacing:-.045em}
 .form-fields,.settings-content {gap:16px}
 @media(max-width:700px){
   .topbar-inner {display:flex;justify-content:space-between;min-height:52px;padding-top:0}
-  .main-nav {position:fixed;z-index:3;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--card);border-top:1px solid var(--border);padding:4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  .main-nav {position:fixed;z-index:3;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--card);border-top:1px solid var(--border);padding:4px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
   .main-nav button {flex-direction:column;gap:3px;font-size:.75rem;min-height:48px}
   .main-nav button[aria-pressed="true"] {color:var(--accent)}
   .main-nav button[aria-pressed="true"]::after {display:none}
   .main-nav svg {width:20px;height:20px}
-  .shell {padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-  html {scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .shell {padding-bottom:calc(84px + clamp(0px,env(safe-area-inset-bottom),34px))}
+  html {scroll-padding-bottom:calc(84px + clamp(0px,env(safe-area-inset-bottom),34px))}
   .topbar .brand-icon {display:grid}
   .page-heading .switcher {margin-bottom:0}
-  dialog {width:min(100%,480px);margin:auto auto 0;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  dialog {width:min(100%,480px);margin:auto auto 0;border-radius:18px 18px 0 0;padding-bottom:clamp(0px,env(safe-area-inset-bottom),34px)}
   .dialog-actions {gap:4px}
 }
 @media(max-width:370px){
@@ -275,3 +275,132 @@ h1 {font-size:clamp(2rem,5vw,3.1rem);font-weight:660;letter-spacing:-.045em}
   .item-row {flex-wrap:wrap}
   .main-nav button {padding-inline:0}
 }
+
+/* Mobile polish: solid status-bar area, quieter tab bar, roomier rows. */
+html {-webkit-text-size-adjust:100%}
+.topbar {position:sticky;top:0;z-index:4;background:var(--background)}
+@media(max-width:700px){
+  .topbar-inner {min-height:56px}
+  .main-nav {background:var(--background);border-top:0;padding-bottom:clamp(2px,env(safe-area-inset-bottom),34px)}
+  .shell {padding-top:20px}
+  .item-row {padding-left:13px;padding-block:10px;gap:8px}
+  .item-name,.item-copy summary {line-height:1.3}
+  .item-copy details:not([open]) + .item-meta {margin-top:2px}
+  .item-row:has(.stepper),.item-row:has(.timer-group),.item-row:has(.days-elapsed) {flex-wrap:wrap}
+  .item-row:has(.stepper) {column-gap:8px;row-gap:0;align-items:center}
+  .item-row:has(.stepper) .item-copy {display:contents}
+  .item-row:has(.stepper) .item-copy > details {flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+  .item-row:has(.stepper) .item-copy > .item-meta {flex:1 1 110px;min-width:0;margin:0;order:1;overflow-wrap:anywhere}
+  .item-row:has(.stepper) .stepper {order:2;margin-left:auto}
+  .item-row:has(.stepper) .edit-button {order:3}
+  .item-row:has(.timer-group) .item-copy,.item-row:has(.days-elapsed) .item-copy {flex:1 1 60%}
+  .item-row .days-elapsed {margin-left:auto}
+  .section-heading {margin-top:4px}
+}
+@media(max-width:370px){
+  .shell,.topbar-inner {margin-inline:max(12px,env(safe-area-inset-left))}
+}
+
+/* Dialogs: true full-width bottom sheet on phones; paired fields stack when narrow. */
+.form-pair {flex-wrap:wrap}
+.form-pair > * {flex:1 1 150px}
+@media(max-width:700px){
+  dialog {width:100%;max-width:none;margin:auto 0 0;max-height:calc(100dvh - 12px - env(safe-area-inset-top))}
+  .form-fields,.settings-content {padding-inline:max(16px,env(safe-area-inset-left))}
+  .dialog-heading {padding-inline:max(18px,env(safe-area-inset-left)) 8px}
+}
+
+/* Long text must never push a control onto its own line.
+   Pattern: the text column flexes and wraps inside itself; the control keeps its size. */
+.streak-row {flex-wrap:nowrap}
+.streak-row > p {flex:1 1 auto;min-width:0}
+.streak-row .dots {flex:none;gap:5px}
+.coach-advice > div:first-child,.coach-advice > span:first-child {flex:1 1 auto;min-width:0}
+.coach-advice > button {flex:none;margin-top:-2px}
+.chart-heading {flex-wrap:nowrap}
+.chart-heading h2 {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.chart-heading span {flex:none}
+.section-heading h2,#start-heading {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.section-heading > button {flex:none}
+.page-heading > div:first-child {flex:1 1 auto;min-width:0}
+.page-heading > button,.page-heading .switcher {flex:none}
+.week-summary p {min-width:0;overflow-wrap:anywhere}
+.dialog-heading h2 {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.dialog-heading > button {flex:none}
+.toggle-row > span,.toggle-row > label {min-width:0;overflow-wrap:anywhere}
+.toggle-row > input {flex:none}
+.empty-row > div {min-width:0}
+.start-list button > span {flex:none}
+.cal-nav .text-button {flex:1 1 auto;min-width:0}
+.goal-summary .item-name,.goal-summary .item-meta {overflow-wrap:anywhere}
+h1,h2,h3 {overflow-wrap:anywhere}
+
+@media(max-width:700px){
+  /* Clear the tab bar by its real height, no more. */
+  .shell {padding-bottom:calc(62px + clamp(0px,env(safe-area-inset-bottom),34px))}
+  html {scroll-padding-bottom:calc(62px + clamp(0px,env(safe-area-inset-bottom),34px))}
+  .streak-row .dots {gap:4px}
+  .streak-row .dot {width:9px;height:9px}
+}
+@media(max-width:380px){
+  .streak-row .dots {gap:3px}
+  .streak-row .dot {width:8px;height:8px}
+}
+
+/* Anchor the tab bar to the viewport height. On a page that cannot scroll, iOS
+   resolves bottom:0 against the safe area, stacking its inset on top of ours. */
+@media(max-width:700px){
+  .main-nav {
+    --nav-h:calc(52px + clamp(2px,env(safe-area-inset-bottom),34px));
+    inset:calc(100dvh - var(--nav-h)) 0 auto 0;
+    height:var(--nav-h);
+    align-content:start;
+  }
+  .shell {padding-bottom:calc(60px + clamp(0px,env(safe-area-inset-bottom),34px))}
+  html {scroll-padding-bottom:calc(60px + clamp(0px,env(safe-area-inset-bottom),34px))}
+}
+
+/* The tab bar is laid out in normal flow, pinned with sticky. No fixed
+   positioning, so iOS cannot inset it differently on pages that do not scroll. */
+@media(min-width:701px){
+  body {position:relative}
+  .topbar-inner {grid-template-columns:1fr auto}
+  .main-nav {position:absolute;z-index:5;top:env(safe-area-inset-top);left:0;right:0;width:fit-content;margin-inline:auto;height:73px;display:flex;align-items:center;align-self:auto;gap:18px}
+}
+@media(max-width:700px){
+  body {display:flex;flex-direction:column;min-height:100dvh}
+  .topbar {flex:none}
+  .shell {flex:1 0 auto;padding-bottom:18px}
+  html {scroll-padding-bottom:0}
+  .main-nav {
+    position:sticky;inset:auto;bottom:0;flex:none;height:auto;z-index:3;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    background:var(--background);border-top:0;
+    padding:4px max(8px,env(safe-area-inset-right)) clamp(2px,env(safe-area-inset-bottom),34px) max(8px,env(safe-area-inset-left));
+  }
+}
+
+/* Long-term goals: a vision line, milestones you check off, and a pace bar. */
+.goal-row {align-items:flex-start}
+.goal-row .item-copy {display:flex;flex-direction:column}
+.goal-vision {font-size:.8125rem;color:#c9c9d1;line-height:1.4;margin:2px 0 6px;overflow-wrap:anywhere}
+.goal-bar {margin-top:8px;height:6px}
+.goal-bar[data-status="behind"]::-webkit-progress-value,
+.goal-bar[data-status="overdue"]::-webkit-progress-value {background:var(--red)}
+.goal-bar[data-status="behind"]::-moz-progress-bar,
+.goal-bar[data-status="overdue"]::-moz-progress-bar {background:var(--red)}
+.goal-actions {display:flex;flex-wrap:wrap;gap:14px;margin-top:2px}
+.goal-checkin {flex:none;white-space:nowrap;padding:7px 15px;font-size:.8125rem;min-height:38px}
+.goal-summary-head {display:flex;align-items:baseline;gap:8px}
+.goal-summary-head .item-name {flex:1 1 auto;min-width:0}
+.goal-chip {flex:none;font-size:.6875rem;letter-spacing:.02em;text-transform:uppercase;padding:3px 8px;border-radius:30px;border:1px solid var(--border);color:#aaaab0;white-space:nowrap}
+.goal-chip.status-complete,.goal-chip.status-ahead {color:var(--accent);border-color:var(--accent)}
+.goal-chip.status-behind,.goal-chip.status-overdue {color:var(--red);border-color:var(--red)}
+.goal-summary .goal-vision {margin-top:4px}
+.goal-due {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:9px}
+.goal-due .item-meta {margin:0}
+#checkin-status-options {border:0;padding:0;margin:0}
+#checkin-status-options legend {font-size:.8125rem;color:#aaaab0;padding:0}
+#checkin-status-options label {display:flex;align-items:center;gap:8px;min-height:44px;font-size:.9375rem}
+#checkin-status-options input {accent-color:var(--accent);width:18px;height:18px;flex:none}
+#checkin-title {font-size:1.0625rem;font-weight:600;overflow-wrap:anywhere}

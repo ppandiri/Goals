@@ -83,15 +83,33 @@ redis.call('ZREM',KEYS[2],ARGV[3])
 if tonumber(ARGV[4]) > 0 then redis.call('ZADD',KEYS[2],ARGV[4],ARGV[3]) end
 return 1`;
 
+const wakeTime = doc => Math.min(Infinity, ...(doc?.jobs.map(job => job.retryAt || job.at).filter(Boolean) || []));
+
+// Wake the dispatcher at the exact due time. Best effort: the polling schedule is the fallback.
+async function wakeAt(time) {
+  const {QSTASH_URL, QSTASH_TOKEN, PUSH_DISPATCH_SECRET, VERCEL_PROJECT_PRODUCTION_URL: host} = process.env;
+  if (!QSTASH_URL || !QSTASH_TOKEN || !host || time - Date.now() > 6*864e5) return; // QStash free plan delays at most 7 days.
+  try {
+    await fetch(QSTASH_URL+'/v2/publish/https://'+host+'/api/notifications', {
+      method:'POST', signal:AbortSignal.timeout(3000),
+      headers:{Authorization:'Bearer '+QSTASH_TOKEN, 'Upstash-Method':'POST',
+        'Upstash-Not-Before':String(Math.ceil(Math.max(time,Date.now())/1000)),
+        'Upstash-Forward-Authorization':'Bearer '+PUSH_DISPATCH_SECRET}
+    });
+  } catch {}
+}
+
 async function updateDevice(device, change) {
   for (let attempt=0;attempt<6;attempt++) {
     const raw = await redis('GET',docKey(device)) || '';
     const old = raw ? JSON.parse(raw) : null;
     const next = change(old);
     if (next === undefined) return;
-    const times = next?.jobs.map(job => job.retryAt || job.at).filter(Boolean) || [];
-    const wake = times.length ? Math.min(...times) : 0;
-    if (await redis('EVAL',swap,2,docKey(device),queue,raw,next ? JSON.stringify(next) : '',device,wake)) return;
+    const wake = wakeTime(next);
+    if (await redis('EVAL',swap,2,docKey(device),queue,raw,next ? JSON.stringify(next) : '',device,wake === Infinity ? 0 : wake)) {
+      if (wake !== Infinity && wake !== wakeTime(old)) await wakeAt(wake);
+      return;
+    }
   }
   throw new Error('Concurrent update');
 }

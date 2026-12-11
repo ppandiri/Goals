@@ -2,8 +2,13 @@ export const STORAGE_KEY = 'weekly.tracker.v1';
 export const MAX_ITEMS = 100;
 export const MAX_COUNT = 9999;
 export const TITLES = 90;
-export const CADENCES = ['daily', 'weekly', 'monthly', 'yearly'];
 export const TYPES = ['task', 'minimum', 'maximum', 'goal', 'checklist', 'since', 'timer'];
+// Long-term goals: a vision, a target date, milestones, an optional running number, and periodic reviews.
+export const GOAL_TEXT = 500;
+export const GOAL_MILESTONES = 20;
+export const REVIEWS = { monthly: 30, quarterly: 91, none: 0 };
+export const CHECKIN_STATUSES = ['on-track', 'at-risk', 'stalled'];
+export const CHECKIN_LABELS = { 'on-track': 'On track', 'at-risk': 'At risk', stalled: 'Stalled' };
 
 function fromKey(key) {
   return new Date(key + 'T12:00:00');
@@ -22,13 +27,6 @@ export function shiftDay(key, days) {
 
 export function monday(key) {
   return shiftDay(key, -((fromKey(key).getDay() + 6) % 7));
-}
-
-export function periodFor(key, cadence) {
-  if (cadence === 'weekly') return monday(key);
-  if (cadence === 'monthly') return key.slice(0, 7) + '-01';
-  if (cadence === 'yearly') return key.slice(0, 4) + '-01-01';
-  return key;
 }
 
 export function displayDate(key, options) {
@@ -50,13 +48,18 @@ export function newState(now = new Date()) {
   };
 }
 
+// Items that sit outside the weekly score. Goals run for months, so a week neither resets nor grades them.
 export function standalone(item) {
-  return item.type === 'since' || item.type === 'checklist' || item.type === 'timer';
+  return item.type === 'since' || item.type === 'checklist' || item.type === 'timer' || item.type === 'goal';
+}
+
+export function daysBetween(from, to) {
+  // Compare calendar dates at UTC midnight to avoid daylight-saving offsets.
+  return (Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86400000;
 }
 
 export function daysSince(start, today = dateKey()) {
-  // Compare calendar dates at UTC midnight to avoid daylight-saving offsets.
-  return Math.max(0, (Date.parse(today + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000);
+  return Math.max(0, daysBetween(start, today));
 }
 
 export function makeItem(values, today = dateKey()) {
@@ -73,32 +76,120 @@ export function makeItem(values, today = dateKey()) {
     return { ...common, start };
   }
   if (values.type === 'task') return { ...common, recurring: Boolean(values.recurring), checked: false };
-  if (values.type !== 'goal') return { ...common, target: values.target, count: 0 };
+  if (values.type === 'goal') {
+    const horizon = values.horizon || endOfYear(today);
+    if (!validDate(horizon) || horizon < today) throw new Error('Choose a target date today or later.');
+    return {
+      ...common, vision: String(values.vision || '').trim().slice(0, GOAL_TEXT), horizon, started: today,
+      milestones: milestoneList(values.milestones), metric: metricFrom(values),
+      review: values.review in REVIEWS ? values.review : 'monthly', checkins: []
+    };
+  }
+  return { ...common, target: values.target, count: 0 };
+}
+
+export function endOfYear(today = dateKey()) {
+  return today.slice(0, 4) + '-12-31';
+}
+
+// Keep the progress already recorded against a milestone whose wording did not change.
+export function milestoneList(lines, existing = []) {
+  const old = [...existing];
+  const titles = (lines || []).map(line => String(line).trim()).filter(Boolean);
+  if (titles.length > GOAL_MILESTONES) throw new Error('Keep a goal to ' + GOAL_MILESTONES + ' milestones or fewer.');
+  if (titles.some(title => title.length > TITLES)) throw new Error('Keep each milestone under ' + (TITLES + 1) + ' characters.');
+  return titles.map(title => {
+    const index = old.findIndex(step => step.title === title);
+    return index < 0 ? { title, done: false, doneOn: null } : old.splice(index, 1)[0];
+  });
+}
+
+function metricFrom(values, count = 0) {
+  const target = Number(values.metricTarget);
+  if (!validCount(target, 1)) return null;
+  return { unit: String(values.unit || '').trim().slice(0, 24), target, count: validCount(count) ? count : 0 };
+}
+
+export function goalFraction(item) {
+  const parts = [];
+  if (item.milestones?.length) parts.push(item.milestones.filter(step => step.done).length / item.milestones.length);
+  if (item.metric) parts.push(Math.min(1, item.metric.count / item.metric.target));
+  return parts.length ? parts.reduce((sum, part) => sum + part, 0) / parts.length : 0;
+}
+
+export function goalComplete(item) {
+  return Boolean(item.milestones?.length || item.metric) && goalFraction(item) >= 1;
+}
+
+const PACE = {
+  complete: 'Complete', overdue: 'Past target date', ahead: 'Ahead of pace',
+  behind: 'Behind pace', 'on-pace': 'On pace', open: 'No milestones yet'
+};
+
+// Progress compares how much of the goal is done against how much of its time has gone.
+export function goalProgress(item, today = dateKey()) {
+  const fraction = goalFraction(item);
+  const measured = Boolean(item.milestones?.length || item.metric);
+  const span = Math.max(1, daysBetween(item.started, item.horizon));
+  const elapsed = Math.min(1, Math.max(0, daysBetween(item.started, today) / span));
+  const daysLeft = daysBetween(today, item.horizon);
+  const status = !measured ? 'open'
+    : fraction >= 1 ? 'complete'
+    : daysLeft < 0 ? 'overdue'
+    : fraction - elapsed >= 0.08 ? 'ahead'
+    : fraction - elapsed <= -0.12 ? 'behind' : 'on-pace';
   return {
-    ...common, target: values.target, count: 0, cadence: values.cadence,
-    unit: (values.unit || '').trim(), started: today, period: periodFor(today, values.cadence), results: []
+    fraction, elapsed, daysLeft, status, label: PACE[status],
+    done: (item.milestones || []).filter(step => step.done).length, total: item.milestones?.length || 0
   };
+}
+
+export function timeLeft(days) {
+  const whole = Math.round(Math.abs(days));
+  if (days < 0) return whole + (whole === 1 ? ' day over' : ' days over');
+  if (whole === 0) return 'Target date today';
+  if (whole < 45) return whole + (whole === 1 ? ' day left' : ' days left');
+  const months = Math.round(whole / 30.4);
+  return months + (months === 1 ? ' month left' : ' months left');
+}
+
+export function nextCheckin(item) {
+  if (!REVIEWS[item.review]) return null;
+  return shiftDay(item.checkins?.at(-1)?.day || item.started, REVIEWS[item.review]);
+}
+
+export function checkinDue(item, today = dateKey()) {
+  const next = nextCheckin(item);
+  return next && next <= today ? next : null;
+}
+
+export function addCheckin(state, id, status, note, today = dateKey()) {
+  const item = state.items.find(candidate => candidate.id === id);
+  if (!item || item.type !== 'goal') throw new Error('This goal is no longer available.');
+  if (!CHECKIN_STATUSES.includes(status)) throw new Error('Choose how this goal is going.');
+  const entries = (item.checkins || []).filter(entry => entry.day !== today);
+  entries.push({ day: today, status, note: String(note || '').trim().slice(0, GOAL_TEXT) });
+  entries.sort((first, second) => first.day.localeCompare(second.day));
+  item.checkins = entries.slice(-200);
+}
+
+export function toggleMilestone(item, title, done, today = dateKey()) {
+  const milestone = (item.milestones || []).find(step => step.title === title);
+  if (!milestone) return;
+  milestone.done = done;
+  milestone.doneOn = done ? today : null;
+}
+
+// A goal reaches Today when a review is due or its target date is close and work remains.
+export function goalDue(item, day) {
+  if (paused(item, day)) return false;
+  return Boolean(checkinDue(item, day)) || (!goalComplete(item) && daysBetween(day, item.horizon) <= 14);
 }
 
 export function meets(item) {
   if (item.type === 'task') return item.checked;
+  if (item.type === 'goal') return goalComplete(item);
   return item.type === 'maximum' ? item.count <= item.target : item.count >= item.target;
-}
-
-function dailyEntries(item, start, end) {
-  const entries = [];
-  const results = new Map(item.results.map(result => [result.period, result]));
-  for (let day = start < item.started ? item.started : start; day <= end; day = shiftDay(day, 1)) {
-    if (!scheduled(item, day)) continue;
-    if (day === item.period) {
-      entries.push({ id: item.id, title: item.title, day, target: item.target, count: item.count, met: meets(item) });
-    } else {
-      const record = results.get(day);
-      const { target, count } = record ?? { target: item.target, count: 0 };
-      entries.push({ id: item.id, title: item.title, day, target, count, met: count >= target });
-    }
-  }
-  return entries;
 }
 
 export function weeklyScore(state, end = dateKey()) {
@@ -114,8 +205,7 @@ export function weeklyScore(state, end = dateKey()) {
     }
     if (standalone(item)) continue;
     if (item.type === 'task') tasks.push({ id: item.id, title: item.title, checked: item.checked });
-    else if (item.type === 'goal' && item.cadence === 'daily') dailyGoals.push(...dailyEntries(item, state.week, end));
-    else if (item.type !== 'goal' || (item.cadence === 'weekly' && !((item.pauses || []).some(pause => pause.from <= end && pause.until > state.week) && !meets(item)))) {
+    else {
       const { id, title, type, target, count } = item;
       habits.push({ id, title, type, target, count, met: meets(item) });
     }
@@ -126,10 +216,7 @@ export function weeklyScore(state, end = dateKey()) {
   return { met, total, percentage: total ? Math.round(met / total * 100) : null, tasks, habits, dailyGoals };
 }
 
-export function removeItem(state, item, today = dateKey()) {
-  if (item.type === 'goal' && item.cadence === 'daily') {
-    state.removedDaily.push(...dailyEntries(item, state.week, shiftDay(today, -1)));
-  }
+export function removeItem(state, item) {
   state.items = state.items.filter(candidate => candidate.id !== item.id);
 }
 
@@ -150,7 +237,7 @@ function closeWeek(state, end, simulated) {
       item.checked = false;
       for (const step of item.steps || []) step.done = false;
     }
-    else if (item.type !== 'goal' || item.cadence === 'weekly') item.count = 0;
+    else item.count = 0;
   }
   if (!simulated) state.removedDaily = [];
 }
@@ -167,18 +254,6 @@ export function advance(state, today = dateKey()) {
   if (week > state.week) {
     closeWeek(state, shiftDay(state.week, 6), false);
     state.week = week;
-    changed = true;
-  }
-  for (const item of state.items) {
-    if (item.type !== 'goal') continue;
-    const period = periodFor(today, item.cadence);
-    if (period <= item.period) continue;
-    // Weekly results are already preserved in the weekly snapshot.
-    if (item.cadence !== 'weekly' && (item.cadence !== 'daily' || scheduled(item, item.period))) {
-      item.results.push({ period: item.period, target: item.target, count: item.count });
-    }
-    item.period = period;
-    item.count = 0;
     changed = true;
   }
   return changed;
@@ -215,6 +290,24 @@ export function validIdentity(item) {
 function validDaily(entry) {
   return validIdentity(entry) && validDate(entry.day) && validCount(entry.target, 1)
     && validCount(entry.count) && entry.met === (entry.count >= entry.target);
+}
+
+// Goals used to be a tally that reset on a cadence. Carry old ones over as long-term goals.
+function migrateGoal(item, today = dateKey()) {
+  if (!('cadence' in item) && !('period' in item)) return;
+  const started = validDate(item.started) ? item.started : validDate(item.created) ? item.created : today;
+  const horizon = [endOfYear(today > started ? today : started), shiftDay(today, 90)].sort().at(-1);
+  const target = validCount(item.target, 1) ? item.target : 0;
+  item.vision = '';
+  item.started = started;
+  item.horizon = horizon < started ? started : horizon;
+  item.milestones = [];
+  item.metric = target
+    ? { unit: typeof item.unit === 'string' ? item.unit.slice(0, 24) : '', target, count: validCount(item.count) ? item.count : 0 }
+    : null;
+  item.review = 'monthly';
+  item.checkins = [];
+  for (const key of ['cadence', 'unit', 'target', 'count', 'period', 'results', 'schedules', 'activity']) delete item[key];
 }
 
 export function readBackup(raw) {
@@ -259,18 +352,26 @@ export function readBackup(raw) {
       requireValid(typeof item.checked === 'boolean' && typeof item.recurring === 'boolean');
       continue;
     }
-    requireValid(validCount(item.target, item.type === 'maximum' ? 0 : 1) && validCount(item.count));
     if (item.type === 'goal') {
-      requireValid(CADENCES.includes(item.cadence) && typeof item.unit === 'string' && item.unit.length <= 24
-        && validDate(item.started) && validDate(item.period) && periodFor(item.period, item.cadence) === item.period
-        && item.period >= periodFor(item.started, item.cadence) && Array.isArray(item.results));
+      migrateGoal(item);
+      requireValid(typeof item.vision === 'string' && item.vision.length <= GOAL_TEXT
+        && validDate(item.started) && validDate(item.horizon) && item.horizon >= item.started
+        && item.review in REVIEWS
+        && Array.isArray(item.milestones) && item.milestones.length <= GOAL_MILESTONES
+        && item.milestones.every(step => step && validTitle(step.title) && typeof step.done === 'boolean'
+          && (!step.doneOn || validDate(step.doneOn)))
+        && (item.metric === null || (item.metric && typeof item.metric.unit === 'string'
+          && item.metric.unit.length <= 24 && validCount(item.metric.target, 1) && validCount(item.metric.count)))
+        && Array.isArray(item.checkins) && item.checkins.length <= 200);
       let previous = '';
-      for (const result of item.results) {
-        requireValid(result && validDate(result.period) && result.period > previous && result.period < item.period
-          && validCount(result.target, 1) && validCount(result.count));
-        previous = result.period;
+      for (const entry of item.checkins) {
+        requireValid(entry && validDate(entry.day) && entry.day >= previous && CHECKIN_STATUSES.includes(entry.status)
+          && typeof entry.note === 'string' && entry.note.length <= GOAL_TEXT);
+        previous = entry.day;
       }
+      continue;
     }
+    requireValid(validCount(item.target, item.type === 'maximum' ? 0 : 1) && validCount(item.count));
   }
   requireValid(Array.isArray(state.removedDaily) && state.removedDaily.every(validDaily));
   requireValid(Array.isArray(state.history));
@@ -321,7 +422,7 @@ export function streakBest(item, today = dateKey()) {
 
 export function todayItems(state, day) {
   return state.items.filter(item => !paused(item, day) && (item.pinned || (item.type === 'timer' && item.endsAt !== null) ||
-    (item.type === 'goal' && item.cadence === 'daily' && scheduled(item, day)) ||
+    (item.type === 'goal' && goalDue(item, day)) ||
     (item.due && item.due <= day && (!(item.checked || item.finished) || item.due === day))));
 }
 
@@ -333,51 +434,33 @@ function refreshScore(entry) {
 }
 
 function recordAmount(state, item, day, amount, today) {
-  if (paused(item, day)) throw new Error('This goal was paused on that date.');
-  const cadence = item.cadence || 'weekly';
-  const period = periodFor(day, cadence);
-  if (cadence === 'daily' && !scheduled(item, day)) throw new Error('This goal is off schedule on that date.');
-  if (item.started && day < item.started) item.started = day;
-  let record;
+  if (paused(item, day)) throw new Error('This item was paused on that date.');
   const week = monday(day);
   let snapshot = state.history.find(entry => entry.week === week && !entry.simulated);
-  if (!snapshot && week < state.week && ['daily', 'weekly'].includes(cadence)) {
+  if (!snapshot && week < state.week) {
     snapshot = { week, simulated: false, archivedAt: new Date().toISOString(), tasks: [], habits: [], dailyGoals: [] };
     refreshScore(snapshot);
     state.history.push(snapshot);
     state.history.sort((a, b) => a.week.localeCompare(b.week));
   }
-  if (period === periodFor(today, cadence)) record = item;
-  else if (cadence === 'weekly') {
+  let record = item;
+  if (week !== monday(today) && snapshot) {
     record = snapshot.habits.find(entry => entry.id === item.id);
     if (!record) {
       record = { id: item.id, title: item.title, type: item.type, count: 0, target: item.target };
       snapshot.habits.push(record);
     }
-  } else {
-    record = item.results.find(entry => entry.period === period);
-    if (!record) {
-      const archived = snapshot?.dailyGoals.find(entry => entry.id === item.id && entry.day === day);
-      record = { period, count: archived?.count ?? 0, target: archived?.target ?? item.target };
-      item.results.push(record);
-      item.results.sort((a, b) => a.period.localeCompare(b.period));
-    }
   }
   if (!validCount(record.count + amount)) throw new Error('That change would put a tally outside its allowed range.');
   record.count += amount;
-  if (snapshot && cadence === 'weekly') record.met = meets(record);
-  if (snapshot && cadence === 'daily') {
-    const archived = { id: item.id, title: item.title, day, count: record.count, target: record.target, met: record.count >= record.target };
-    snapshot.dailyGoals = snapshot.dailyGoals.filter(entry => entry.id !== item.id || entry.day !== day);
-    snapshot.dailyGoals.push(archived);
-  }
-  if (snapshot) {
+  if (record !== item) {
+    record.met = meets(record);
     refreshScore(snapshot);
     if (state.banner?.week === snapshot.week && !state.banner.simulated) state.banner.percentage = snapshot.percentage;
   }
 }
 
-// Work on a draft so one invalid linked target cannot partially record an activity.
+// Work on a draft so one invalid target cannot partially record an activity.
 export function logActivity(state, id, day, amount, note = '', today = dateKey()) {
   if (!validDate(day) || day > today || !Number.isInteger(amount) || Math.abs(amount) > MAX_COUNT) {
     throw new Error('Choose a valid date and whole-number amount.');
@@ -385,11 +468,13 @@ export function logActivity(state, id, day, amount, note = '', today = dateKey()
   const draft = structuredClone(state);
   const item = draft.items.find(candidate => candidate.id === id);
   if (!item) throw new Error('This item is no longer available.');
-  if (amount && ['goal', 'minimum', 'maximum'].includes(item.type)) {
-    const peers = draft.items.filter(peer => peer.id === id || (item.type === 'goal' && peer.type === 'goal'
-      && !paused(peer, day) && item.activity && peer.activity === item.activity && peer.unit.toLowerCase() === item.unit.toLowerCase()
-      && (peer.cadence !== 'daily' || scheduled(peer, day))));
-    for (const peer of peers) recordAmount(draft, peer, day, amount, today);
+  if (amount && item.type === 'goal') {
+    if (!item.metric) throw new Error('This goal tracks milestones, not a number. Check off a milestone instead.');
+    if (paused(item, day)) throw new Error('This goal was paused on that date.');
+    if (!validCount(item.metric.count + amount)) throw new Error('That change would put the total outside its allowed range.');
+    item.metric.count += amount;
+  } else if (amount && ['minimum', 'maximum'].includes(item.type)) {
+    recordAmount(draft, item, day, amount, today);
   } else if (amount && item.type === 'since') restartOn(item, day, today);
   if (note.trim()) (item.notes ||= []).push({ day, text: note.trim().slice(0, 1000) });
   Object.assign(state, draft);
@@ -447,16 +532,7 @@ export function restoreItem(state, id, day) {
   const item = state.archived?.find(candidate => candidate.id === id);
   if (!item || state.items.length >= MAX_ITEMS) return false;
   if (item.type === 'goal') {
-    if (item.archivedOn < day) {
-      (item.pauses ||= []).push({ from: item.archivedOn, until: day });
-    }
-    const period = periodFor(day, item.cadence);
-    if (period > item.period) {
-      if (item.cadence !== 'weekly') item.results.push({ period: item.period, target: item.target, count: item.count });
-      item.period = period;
-      item.count = 0;
-    }
-    state.removedDaily = state.removedDaily.filter(record => record.id !== id);
+    if (item.archivedOn < day) (item.pauses ||= []).push({ from: item.archivedOn, until: day });
   } else if (monday(item.archivedOn) < monday(day)) {
     if (item.type === 'minimum' || item.type === 'maximum') item.count = 0;
     if (item.type === 'task' && item.recurring) {

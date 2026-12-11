@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Weekly",
   "short_name": "Weekly",
-  "description": "A checklist for tasks, habits, limits, and goals.",
+  "description": "A weekly checklist for tasks, habits and limits, with long-term goals.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
