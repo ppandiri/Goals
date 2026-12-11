@@ -359,3 +359,23 @@ h1,h2,h3 {overflow-wrap:anywhere}
   .shell {padding-bottom:calc(60px + clamp(0px,env(safe-area-inset-bottom),34px))}
   html {scroll-padding-bottom:calc(60px + clamp(0px,env(safe-area-inset-bottom),34px))}
 }
+
+/* The tab bar is laid out in normal flow, pinned with sticky. No fixed
+   positioning, so iOS cannot inset it differently on pages that do not scroll. */
+@media(min-width:701px){
+  body {position:relative}
+  .topbar-inner {grid-template-columns:1fr auto}
+  .main-nav {position:absolute;z-index:5;top:env(safe-area-inset-top);left:0;right:0;width:fit-content;margin-inline:auto;height:73px;display:flex;align-items:center;align-self:auto;gap:18px}
+}
+@media(max-width:700px){
+  body {display:flex;flex-direction:column;min-height:100dvh}
+  .topbar {flex:none}
+  .shell {flex:1 0 auto;padding-bottom:18px}
+  html {scroll-padding-bottom:0}
+  .main-nav {
+    position:sticky;inset:auto;bottom:0;flex:none;height:auto;z-index:3;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    background:var(--background);border-top:0;
+    padding:4px max(8px,env(safe-area-inset-right)) clamp(2px,env(safe-area-inset-bottom),34px) max(8px,env(safe-area-inset-left));
+  }
+}
