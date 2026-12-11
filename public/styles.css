@@ -38,7 +38,7 @@ svg.symbols { position: absolute; width: 0; height: 0; overflow: hidden; }
 .switcher button { padding: 0 16px; min-width: 100px; font-size: 13px; font-weight: 600; border: 0; border-radius: 8px; color: #b2b2b7; background: transparent; }
 .switcher button[aria-pressed="true"] { background: #3a3a3d; color: var(--text); }
 
-.shell { padding-top: 36px; padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+.shell { padding-top: 36px; padding-bottom: calc(48px + clamp(0px, env(safe-area-inset-bottom), 34px)); }
 .page-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin: 0 0 22px; }
 .date-line { color: var(--accent); font-size: 13px; font-weight: 600; margin-bottom: 5px; }
 h1 { font-size: clamp(35px, 6vw, 49px); letter-spacing: -.057em; line-height: 1.05; font-weight: 730; }
@@ -124,7 +124,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 30px; }
 .legend { margin: 12px 0 0 2px; gap: 13px; flex-wrap: wrap; }
 .goal-summary progress { margin-top: 9px; }
 
-dialog { background: var(--card); color: var(--text); border: 1px solid #4b4b4e; border-radius: 16px; padding: 0; width: min(calc(100% - 24px), 440px); max-height: calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+dialog { background: var(--card); color: var(--text); border: 1px solid #4b4b4e; border-radius: 16px; padding: 0; width: min(calc(100% - 24px), 440px); max-height: calc(100dvh - 26px - env(safe-area-inset-top) - clamp(0px, env(safe-area-inset-bottom), 34px)); }
 dialog::backdrop { background: #000a; }
 .dialog-heading { display: flex; justify-content: space-between; align-items: center; padding: 8px 11px 8px 18px; border-bottom: 1px solid #444447; }
 .form-fields, .settings-content { display: grid; gap: 13px; padding: 16px 18px; }
@@ -258,16 +258,16 @@ h1 {font-size:clamp(2rem,5vw,3.1rem);font-weight:660;letter-spacing:-.045em}
 .form-fields,.settings-content {gap:16px}
 @media(max-width:700px){
   .topbar-inner {display:flex;justify-content:space-between;min-height:52px;padding-top:0}
-  .main-nav {position:fixed;z-index:3;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--card);border-top:1px solid var(--border);padding:4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  .main-nav {position:fixed;z-index:3;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;background:var(--card);border-top:1px solid var(--border);padding:4px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
   .main-nav button {flex-direction:column;gap:3px;font-size:.75rem;min-height:48px}
   .main-nav button[aria-pressed="true"] {color:var(--accent)}
   .main-nav button[aria-pressed="true"]::after {display:none}
   .main-nav svg {width:20px;height:20px}
-  .shell {padding-bottom:calc(84px + env(safe-area-inset-bottom))}
-  html {scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .shell {padding-bottom:calc(84px + clamp(0px,env(safe-area-inset-bottom),34px))}
+  html {scroll-padding-bottom:calc(84px + clamp(0px,env(safe-area-inset-bottom),34px))}
   .topbar .brand-icon {display:grid}
   .page-heading .switcher {margin-bottom:0}
-  dialog {width:min(100%,480px);margin:auto auto 0;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  dialog {width:min(100%,480px);margin:auto auto 0;border-radius:18px 18px 0 0;padding-bottom:clamp(0px,env(safe-area-inset-bottom),34px)}
   .dialog-actions {gap:4px}
 }
 @media(max-width:370px){
@@ -281,7 +281,7 @@ html {-webkit-text-size-adjust:100%}
 .topbar {position:sticky;top:0;z-index:4;background:var(--background)}
 @media(max-width:700px){
   .topbar-inner {min-height:56px}
-  .main-nav {background:var(--background);border-top:0;padding-bottom:max(2px,env(safe-area-inset-bottom))}
+  .main-nav {background:var(--background);border-top:0;padding-bottom:clamp(2px,env(safe-area-inset-bottom),34px)}
   .shell {padding-top:20px}
   .item-row {padding-left:13px;padding-block:10px;gap:8px}
   .item-name,.item-copy summary {line-height:1.3}
@@ -308,4 +308,41 @@ html {-webkit-text-size-adjust:100%}
   dialog {width:100%;max-width:none;margin:auto 0 0;max-height:calc(100dvh - 12px - env(safe-area-inset-top))}
   .form-fields,.settings-content {padding-inline:max(16px,env(safe-area-inset-left))}
   .dialog-heading {padding-inline:max(18px,env(safe-area-inset-left)) 8px}
+}
+
+/* Long text must never push a control onto its own line.
+   Pattern: the text column flexes and wraps inside itself; the control keeps its size. */
+.streak-row {flex-wrap:nowrap}
+.streak-row > p {flex:1 1 auto;min-width:0}
+.streak-row .dots {flex:none;gap:5px}
+.coach-advice > div:first-child,.coach-advice > span:first-child {flex:1 1 auto;min-width:0}
+.coach-advice > button {flex:none}
+.chart-heading {flex-wrap:nowrap}
+.chart-heading h2 {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.chart-heading span {flex:none}
+.section-heading h2,#start-heading {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.section-heading > button {flex:none}
+.page-heading > div:first-child {flex:1 1 auto;min-width:0}
+.page-heading > button,.page-heading .switcher {flex:none}
+.week-summary p {min-width:0;overflow-wrap:anywhere}
+.dialog-heading h2 {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.dialog-heading > button {flex:none}
+.toggle-row > span,.toggle-row > label {min-width:0;overflow-wrap:anywhere}
+.toggle-row > input {flex:none}
+.empty-row > div {min-width:0}
+.start-list button > span {flex:none}
+.cal-nav .text-button {flex:1 1 auto;min-width:0}
+.goal-summary .item-name,.goal-summary .item-meta {overflow-wrap:anywhere}
+h1,h2,h3 {overflow-wrap:anywhere}
+
+@media(max-width:700px){
+  /* Clear the tab bar by its real height, no more. */
+  .shell {padding-bottom:calc(62px + clamp(0px,env(safe-area-inset-bottom),34px))}
+  html {scroll-padding-bottom:calc(62px + clamp(0px,env(safe-area-inset-bottom),34px))}
+  .streak-row .dots {gap:4px}
+  .streak-row .dot {width:9px;height:9px}
+}
+@media(max-width:380px){
+  .streak-row .dots {gap:3px}
+  .streak-row .dot {width:8px;height:8px}
 }
