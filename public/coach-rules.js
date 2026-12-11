@@ -1,6 +1,6 @@
 import {
   MAX_COUNT, MAX_ITEMS, TYPES, archiveItem, checkinDue, dateKey, daysBetween, daysSince, goalComplete,
-  milestoneList, shiftDay, standalone, validCount, validDate, validIdentity, validTitle
+  milestoneList, shiftDay, simulateWeek, standalone, validCount, validDate, validIdentity, validTitle
 } from './tracker.js';
 
 export function coachInput(state, today = dateKey()) {
@@ -70,6 +70,10 @@ export function coachPlan(state, today = dateKey()) {
         add(2, 'milestones/' + item.id, 'Break ' + quote(item.title) + ' into milestones',
           'A goal with no milestones has no way to show progress. Three or four steps is enough.',
           'Add milestones', { type: 'open-editor', id: item.id });
+      } else if (!item.vision.trim()) {
+        add(3, 'vision/' + item.id, 'Write what done looks like for ' + quote(item.title),
+          'One or two lines on what is true when this is finished. It is what you will read on the weeks you cannot be bothered.',
+          'Write the vision', { type: 'open-editor', id: item.id });
       }
       if (!goalComplete(item) && daysBetween(today, item.horizon) < 0) {
         add(1, 'extend/' + item.id, 'Give ' + quote(item.title) + ' a new target date',
@@ -80,10 +84,13 @@ export function coachPlan(state, today = dateKey()) {
     }
 
     if (item.type === 'maximum') {
-      // A limit you have been holding is a limit you could be ending.
-      if (seen >= 2 && met >= seen - 1 && item.target <= 3) {
+      // A limit you can hold is a limit you could be ending. Offer it from week one;
+      // once there are weeks on record, say what they show.
+      if (item.target <= 3 && (seen < 2 || met >= seen - 1)) {
         add(1, 'quit/' + item.id, 'Give ' + quote(item.title) + ' a quit date',
-          'You have stayed inside this limit ' + met + ' of the last ' + seen + ' weeks. A date and a few milestones turn it into something you finish instead of something you hold forever.',
+          seen >= 2
+            ? 'You have stayed inside this limit ' + met + ' of the last ' + seen + ' weeks. A date and a few milestones turn it into something you finish instead of something you hold forever.'
+            : 'A limit is something you hold forever. A target date and a few milestones make it something you finish. The weekly count becomes the first milestone instead of the whole plan.',
           'Turn into a goal', {
             type: 'convert-to-goal', id: item.id, horizon: shiftDay(today, 90),
             milestones: ['Halve the weekly limit', 'Hold the lower limit for two weeks', 'A full week at zero', 'A full month at zero']
@@ -140,6 +147,12 @@ export function coachPlan(state, today = dateKey()) {
       'Everything on your list is weekly. One goal with a target date gives the weeks something to add up to.',
       'Add a goal', { type: 'open-editor', id: null });
   }
+  // Nearly every other note needs a finished week to stand on.
+  if (state.items.some(item => !standalone(item)) && !state.history.some(entry => !entry.simulated)) {
+    add(2, 'first-week', 'Finish a week to unlock the rest',
+      'No week has closed yet, so the coach is reading a blank page. Ending one now saves a snapshot, draws your first consistency bar, and resets the weekly tallies.',
+      'End the week', { type: 'simulate-week' });
+  }
 
   // One note per item, so a struggling habit does not take over the whole panel.
   const best = new Map();
@@ -152,6 +165,7 @@ export function coachPlan(state, today = dateKey()) {
 }
 
 export const UI_ACTIONS = ['open-checkin', 'open-editor'];
+export const CONFIRM_ACTIONS = { 'simulate-week': 'Save a practice snapshot and reset weekly tallies and tasks now?' };
 
 // Carry out one coach action. The caller re-derives the plan first, so the action is always current.
 export function applyCoachAction(state, action, today = dateKey()) {
@@ -186,6 +200,10 @@ export function applyCoachAction(state, action, today = dateKey()) {
   if (action.type === 'convert-to-since') {
     convertToSince(item, today);
     return item.title + ' is now a day counter, starting today.';
+  }
+  if (action.type === 'simulate-week') {
+    simulateWeek(state, today);
+    return 'Week snapshot saved. Weekly tallies are reset.';
   }
   throw new Error('That note cannot be applied.');
 }

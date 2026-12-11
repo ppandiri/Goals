@@ -7,7 +7,7 @@ import {
 } from './tracker.js';
 import { calendarDays, adjacentPeriod, dayAgenda } from './calendar.js';
 import { calendarFile, reminderToday } from './planner.js';
-import { applyCoachAction, coachInput, coachPlan, localAdvice, validSuggestion } from './coach-rules.js';
+import { CONFIRM_ACTIONS, applyCoachAction, coachInput, coachPlan, localAdvice, validSuggestion } from './coach-rules.js';
 
 const $ = id => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
@@ -394,6 +394,8 @@ const COACH_CARDS = 3;
 function applyCard(card) {
   if (card.action.type === 'open-checkin') return openCheckin(card.action.id);
   if (card.action.type === 'open-editor') return openEditor('goal', card.action.id);
+  const confirmation = CONFIRM_ACTIONS[card.action.type];
+  if (confirmation && !window.confirm(confirmation)) return;
   return change((current, today) => {
     const live = coachPlan(current, today).find(candidate => candidate.key === card.key
       && JSON.stringify(candidate.action) === JSON.stringify(card.action));
