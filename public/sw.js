@@ -1,4 +1,4 @@
-const CACHE = 'weekly-shell-v13';
+const CACHE = 'weekly-shell-v14';
 const SHELL = [
   '/', '/styles.css', '/app.js', '/tracker.js', '/planner.js', '/calendar.js', '/coach-rules.js', '/app-guide.js', '/notifications.js', '/notification-rules.js', '/manifest.json',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'
