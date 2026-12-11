@@ -275,3 +275,23 @@ h1 {font-size:clamp(2rem,5vw,3.1rem);font-weight:660;letter-spacing:-.045em}
   .item-row {flex-wrap:wrap}
   .main-nav button {padding-inline:0}
 }
+
+/* Mobile polish: solid status-bar area, quieter tab bar, roomier rows. */
+html {-webkit-text-size-adjust:100%}
+.topbar {position:sticky;top:0;z-index:4;background:var(--background)}
+@media(max-width:700px){
+  .topbar-inner {min-height:56px}
+  .main-nav {background:#1c1c1ee8;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top-color:#ffffff14;padding-bottom:max(2px,env(safe-area-inset-bottom))}
+  .shell {padding-top:20px}
+  .item-row {padding-left:13px;padding-block:10px;gap:8px}
+  .item-name,.item-copy summary {line-height:1.3}
+  .item-copy details:not([open]) + .item-meta {margin-top:2px}
+  .item-row:has(.stepper),.item-row:has(.timer-group),.item-row:has(.days-elapsed) {flex-wrap:wrap}
+  .item-row:has(.stepper) .item-copy {flex:1 1 150px}
+  .item-row:has(.timer-group) .item-copy,.item-row:has(.days-elapsed) .item-copy {flex:1 1 60%}
+  .item-row .timer-group,.item-row .days-elapsed {margin-left:auto}
+  .section-heading {margin-top:4px}
+}
+@media(max-width:370px){
+  .shell,.topbar-inner {margin-inline:max(12px,env(safe-area-inset-left))}
+}
