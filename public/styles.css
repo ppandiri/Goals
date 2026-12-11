@@ -346,3 +346,16 @@ h1,h2,h3 {overflow-wrap:anywhere}
   .streak-row .dots {gap:3px}
   .streak-row .dot {width:8px;height:8px}
 }
+
+/* Anchor the tab bar to the viewport height. On a page that cannot scroll, iOS
+   resolves bottom:0 against the safe area, stacking its inset on top of ours. */
+@media(max-width:700px){
+  .main-nav {
+    --nav-h:calc(52px + clamp(2px,env(safe-area-inset-bottom),34px));
+    inset:calc(100dvh - var(--nav-h)) 0 auto 0;
+    height:var(--nav-h);
+    align-content:start;
+  }
+  .shell {padding-bottom:calc(60px + clamp(0px,env(safe-area-inset-bottom),34px))}
+  html {scroll-padding-bottom:calc(60px + clamp(0px,env(safe-area-inset-bottom),34px))}
+}
