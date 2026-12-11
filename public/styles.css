@@ -75,7 +75,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 30px; }
 .coach-toggle[aria-expanded="true"] .coach-chevron { transform: rotate(90deg); }
 .coach-body { border-top: 1px solid var(--border); padding: 15px 16px 2px; }
 .reflection { color: #dedee2; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; margin-bottom: 10px; }
-.coach-advice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 7px; border-top: 1px solid var(--border); }
+.coach-advice { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-block: 11px; border-top: 1px solid var(--border); }
 .coach-advice strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
 .coach-advice p { font-size: 13px; color: #b5b5bb; margin-top: 4px; line-height: 1.4; overflow-wrap: anywhere; }
 
@@ -316,7 +316,7 @@ html {-webkit-text-size-adjust:100%}
 .streak-row > p {flex:1 1 auto;min-width:0}
 .streak-row .dots {flex:none;gap:5px}
 .coach-advice > div:first-child,.coach-advice > span:first-child {flex:1 1 auto;min-width:0}
-.coach-advice > button {flex:none}
+.coach-advice > button {flex:none;margin-top:-2px}
 .chart-heading {flex-wrap:nowrap}
 .chart-heading h2 {flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
 .chart-heading span {flex:none}

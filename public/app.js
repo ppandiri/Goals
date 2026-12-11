@@ -7,7 +7,7 @@ import {
 } from './tracker.js';
 import { calendarDays, adjacentPeriod, dayAgenda } from './calendar.js';
 import { calendarFile, reminderToday } from './planner.js';
-import { coachInput, localAdvice, validSuggestion } from './coach-rules.js';
+import { applyCoachAction, coachInput, coachPlan, localAdvice, validSuggestion } from './coach-rules.js';
 
 const $ = id => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
@@ -26,6 +26,7 @@ let calendarMode = 'week';
 let calendarDay = TODAY();
 let cloudAdvice = null;
 let refreshing = false;
+let coachOffset = 0;
 let clock;
 let renderedDay;
 let checkinGoal = null;
@@ -387,39 +388,65 @@ function renderWeek() {
     ['target', 'No goals yet', 'Name something long-term. A year from now, what do you want to be true?']);
 }
 
+const COACH_CARDS = 3;
+
+// Run one coach action, re-deriving the plan first so a stale card can never change anything.
+function applyCard(card) {
+  if (card.action.type === 'open-checkin') return openCheckin(card.action.id);
+  if (card.action.type === 'open-editor') return openEditor('goal', card.action.id);
+  return change((current, today) => {
+    const live = coachPlan(current, today).find(candidate => candidate.key === card.key
+      && JSON.stringify(candidate.action) === JSON.stringify(card.action));
+    if (!live) return announce('That note no longer applies.');
+    try { announce(applyCoachAction(current, live.action, today)); }
+    catch (error) { window.alert(error.message); }
+  });
+}
+
 function renderCoach() {
-  const input = coachInput(state);
+  const input = coachInput(state, TODAY());
   const signature = JSON.stringify(input);
   const local = localAdvice(input);
   const advice = state.settings.cloud && cloudAdvice?.signature === signature ? cloudAdvice.advice : local;
-  $('coach-source').textContent = refreshing ? 'Refreshing…' : advice.source === 'cloud' ? 'Online coaching' : 'On-device coaching';
+  const reasons = new Map((advice.notes || []).map(note => [note.key, note.reason]));
+  const plan = coachPlan(state, TODAY());
+  const suggestions = advice.suggestions.filter(validSuggestion)
+    .filter(suggestion => !state.items.some(item => item.title.toLowerCase() === suggestion.title.trim().toLowerCase()));
+
+  // One rotating window over everything the coach has to say, so Refresh always moves on.
+  const pool = [...plan.map(card => ({ card })), ...suggestions.map(suggestion => ({ suggestion }))];
+  const shown = pool.length
+    ? Array.from({ length: Math.min(COACH_CARDS, pool.length) }, (_, index) => pool[(coachOffset + index) % pool.length])
+    : [];
+
+  const source = refreshing ? 'Refreshing…' : advice.source === 'cloud' ? 'Online coaching' : 'On-device coaching';
+  $('coach-source').textContent = pool.length > shown.length
+    ? source + ' · ' + shown.length + ' of ' + pool.length : source;
   $('coach-toggle').setAttribute('aria-expanded', String(state.settings.coachOpen));
   $('coach-body').hidden = !state.settings.coachOpen;
   $('refresh-coach').disabled = refreshing;
+
   const notes = [element('p', 'reflection', advice.reflection)];
-  for (const adjustment of advice.adjustments) {
-    const item = state.items.find(candidate => candidate.id === adjustment.id);
-    if (!item) continue;
-    const action = button('text-button', 'Apply', '', () => change(current => {
-      const active = current.items.find(candidate => candidate.id === adjustment.id);
-      const allowed = localAdvice(coachInput(current)).adjustments.some(candidate =>
-        candidate.id === adjustment.id && candidate.target === adjustment.target);
-      if (!active || !allowed) return;
-      active.target = adjustment.target;
-      announce(active.title + ' target updated to ' + adjustment.target + '.');
-    }), 'apply-' + item.id);
-    action.setAttribute('aria-label', 'Apply target for ' + item.title);
-    notes.push(adviceRow(item.title + ' · ' + item.target + ' → ' + adjustment.target, adjustment.reason, action));
+  for (const entry of shown) {
+    if (entry.card) {
+      const card = entry.card;
+      const action = button('text-button', card.label, '', () => applyCard(card), 'coach-' + card.key);
+      action.setAttribute('aria-label', card.label + ' · ' + card.title);
+      notes.push(adviceRow(card.title, reasons.get(card.key) || card.reason, action));
+    } else {
+      const suggestion = entry.suggestion;
+      const action = button('text-button', 'Add', '', () => change((current, today) => {
+        if (current.items.length >= MAX_ITEMS) return announce('Your list is full.');
+        if (current.items.some(item => item.title.toLowerCase() === suggestion.title.trim().toLowerCase())) return;
+        current.items.push(makeItem(suggestion, today));
+        announce(suggestion.title + ' added.');
+      }), 'suggest-' + suggestion.title);
+      action.setAttribute('aria-label', 'Add ' + suggestion.title);
+      notes.push(adviceRow(suggestion.title, suggestion.reason, action));
+    }
   }
-  for (const suggestion of advice.suggestions.filter(validSuggestion)) {
-    const action = button('text-button', 'Add', '', () => change((current, today) => {
-      if (current.items.length >= MAX_ITEMS) return announce('Your list is full.');
-      if (current.items.some(item => item.title.toLowerCase() === suggestion.title.trim().toLowerCase())) return;
-      current.items.push(makeItem(suggestion, today));
-      announce(suggestion.title + ' added.');
-    }), 'suggest-' + suggestion.title);
-    action.setAttribute('aria-label', 'Add ' + suggestion.title);
-    notes.push(adviceRow(suggestion.title, suggestion.reason, action));
+  if (!shown.length) {
+    notes.push(element('p', 'hint', 'Nothing to change right now. Finish a week and the coach will have more to work with.'));
   }
   $('coach-advice').replaceChildren(...notes);
 }
@@ -435,11 +462,12 @@ function adviceRow(title, detail, action) {
 async function refreshCoach() {
   if (refreshing) return;
   refreshing = true;
+  coachOffset += COACH_CARDS;
   await change(current => { current.settings.coachOpen = true; });
-  const input = coachInput(state);
+  const input = coachInput(state, TODAY());
   const signature = JSON.stringify(input);
   cloudAdvice = null;
-  if (!state.settings.cloud || !navigator.onLine || !input.items.length) {
+  if (!state.settings.cloud || !navigator.onLine || (!input.items.length && !input.plan.length)) {
     refreshing = false;
     renderCoach();
     announce('On-device coach notes refreshed.');
@@ -455,7 +483,7 @@ async function refreshCoach() {
     });
     if (response.ok) {
       const advice = await response.json();
-      if (advice.source === 'cloud' && Array.isArray(advice.adjustments) && Array.isArray(advice.suggestions)) {
+      if (advice.source === 'cloud' && Array.isArray(advice.suggestions)) {
         cloudAdvice = { signature, advice };
       }
     }
