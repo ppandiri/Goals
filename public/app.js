@@ -821,6 +821,9 @@ syncClock().then(() => {
   if (action) history.replaceState(null, '', '/');
 });
 if ('serviceWorker' in navigator) {
+  // When an updated worker takes over an already-controlled page, reload once to pick up the new shell.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) location.reload(); });
   navigator.serviceWorker.register('/sw.js').catch(() => {
     // The tracker remains usable online if the browser cannot install the worker.
   });
