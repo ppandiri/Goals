@@ -281,7 +281,7 @@ html {-webkit-text-size-adjust:100%}
 .topbar {position:sticky;top:0;z-index:4;background:var(--background)}
 @media(max-width:700px){
   .topbar-inner {min-height:56px}
-  .main-nav {background:#1c1c1ee8;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top-color:#ffffff14;padding-bottom:max(2px,env(safe-area-inset-bottom))}
+  .main-nav {background:var(--background);border-top:0;padding-bottom:max(2px,env(safe-area-inset-bottom))}
   .shell {padding-top:20px}
   .item-row {padding-left:13px;padding-block:10px;gap:8px}
   .item-name,.item-copy summary {line-height:1.3}
