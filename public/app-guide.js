@@ -1,0 +1,31 @@
+// The on-device help and the online coach use the same control names and instructions.
+export const guide = [
+  ['Start a reading timer', 'timer timers countdown read reading study hour hours lock screen background pause resume', 'Open This Week → Timers → Add timer. Choose Time goal · at least, enter 60 minutes, and save. Tap Start when you begin reading. Locking your iPhone keeps time counting. Pause freezes the total, Resume continues it, and Reset clears it.'],
+  ['Set a time limit', 'timer timers maximum cap at most scrolling overtime', 'Under Timers, tap Add timer and choose Time limit · at most. Enter your limit in minutes. Exactly at the limit counts as within it. The timer keeps measuring overtime until you pause or reset it.'],
+  ['Get reminders', 'notification notifications ring alarm sound alerts remind push reminder offline', 'Edit an item → Planning options and set a reminder. It appears in Today. Open Settings → Notifications from your iPhone Home Screen. Enable timer, due-task, or item-reminder alerts and send a test notification. Due alerts default to 9 AM local time. Delivery needs an internet connection.'],
+  ['Track days since an event', 'streak days since no contact smoking relapse restart personal best', 'Open This Week → Days since → Add tracker and choose the last event date. That date is day zero. Restart records a new start today. For an earlier restart, open the item title → Check-ins and notes and choose the date.'],
+  ['Create a weekly task', 'tasks recurring weekly one off checkbox monday', 'Open This Week → Tasks → Add task. Choose One-off or Recurring weekly. On Monday, completed one-offs clear, unfinished one-offs carry over, and recurring tasks become unchecked.'],
+  ['Keep a checklist or add subtasks', 'checklist deadline due date subtasks steps persistent checkbox', 'Use This Week → Checklist → Add task for a task that stays until you delete or archive it. In Planning options, set a due date or enter one subtask per line. Tap the task title to check off individual steps.'],
+  ['Set a weekly habit or boundary', 'habits habit tally boundary boundaries limit maximum minimum frequency good deeds', 'Under Weekly Habits & Limits, tap Add habit. Choose At least for a weekly minimum or At most for a weekly limit. Use + and − to log occurrences. At the exact limit, the count turns amber and still passes.'],
+  ['Schedule a goal', 'goals goal daily monthly yearly alternate weekdays schedule frequency annual', 'Open This Week → Goals → Add goal. Enter a target, an optional unit, and a reset frequency. For a daily goal, Planning options lets you choose specific weekdays or every other day.'],
+  ['Link goals', 'link linked share activity pages double count', 'Edit each goal and give it the same unit and the same Linked activity in Planning options. Logging on one eligible goal updates the others. For example, 15 pages can count toward daily and yearly reading goals.'],
+  ['Record a past check-in or note', 'backdate backdated yesterday history private journal notes check-in missed forgot', 'Open Today → Log progress, choose the item and date, then enter the amount. Use zero to save a note alone. Private notes stay on the device and in backups.'],
+  ['Use Today and the calendar', 'today pin pinned calendar agenda weekly view monthly view', 'Today collects scheduled daily goals, due tasks, and items you pin in Planning options. In Calendar, choose Week or Month and tap a date for its agenda.'],
+  ['Review weekly progress', 'score percentage consistency progress chart reset simulate history', 'Open Progress for the last 12 completed weeks and habit streaks. To try a rollover, use Settings → End week / simulate reset. It changes current weekly counts and saves a practice snapshot. Export first if you want to restore them.'],
+  ['Pause a goal', 'pause vacation break resume until', 'Edit the goal → Planning options → Pause goal until. Select the first date you want tracking to resume. Clear the date to resume today.'],
+  ['Undo, archive, or restore', 'undo mistake accidental archive archived restore delete', 'Tap Undo to reverse the last change in this tab. To retire an item and keep its history, open its editor and tap Archive. Restore it from Settings → Archived items.'],
+  ['Back up or move devices', 'backup back up export import transfer sync iphone device storage', 'Use Settings → Export JSON to save your items, settings, and history. On the other device, use Import JSON. Import replaces the data on that device.'],
+  ['Use Coach Notes', 'coach coaching advice suggestions apply refresh offline groq', 'Open Coach Notes in This Week. Apply changes a suggested target and Add creates a suggested item. Refresh requests online advice when enabled. On-device advice and this usage guide work offline.']
+];
+
+export const coachGuide = guide.map(([title, , instructions]) => title + ' — ' + instructions).join('\n');
+
+export function findGuide(question) {
+  const words = [...new Set(question.toLowerCase().match(/[a-z0-9]+/g) || [])]
+    .filter(word => !['a','an','the','my','i','to','how','do','does','can','is','of','it','and','in','on','for','with','what','me','use','set','get','add','up'].includes(word));
+  if (!question.trim()) return guide;
+  return guide.map(entry => {
+    const terms = new Set((entry[0] + ' ' + entry[1]).toLowerCase().match(/[a-z0-9]+/g));
+    return { entry, score: words.filter(word => terms.has(word)).length };
+  }).filter(hit => hit.score).sort((a,b) => b.score - a.score).slice(0,3).map(hit => hit.entry);
+}

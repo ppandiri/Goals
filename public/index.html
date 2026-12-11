@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1C1C1E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Weekly">
+  <meta name="description" content="A weekly checklist for tasks, habits, limits, and goals.">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/styles.css">
+  <title>Weekly</title>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M5 12l4 4 9-9M4 4h15a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h6m4 0h6M4 12h10m4 0h2M4 18h2m4 0h10"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M15 3l6 6-4 1-4 4v3l-2 1-5-5 1-2h3l4-4 1-4ZM7 17l-4 4"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 9a8 8 0 1 0 .1 6M20 4v5h-5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m14 6 4 4M5 15l-1 5 5-1L20 8l-4-4Z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></symbol>
+    <symbol id="i-habit" viewBox="0 0 24 24"><path d="M4 17h4v-4h4V9h4V5h4"/></symbol>
+  </svg>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand" aria-label="Weekly home"><span class="brand-icon"><svg><use href="#i-mark"/></svg></span>Weekly</a>
+      <nav class="switcher" aria-label="Tracker views">
+        <button id="today-tab" type="button" aria-pressed="false">Today</button>
+        <button id="week-tab" type="button" aria-pressed="true">This Week</button>
+        <button id="calendar-tab" type="button" aria-pressed="false">Calendar</button>
+        <button id="progress-tab" type="button" aria-pressed="false">Progress</button>
+      </nav>
+      <button id="settings-button" type="button" class="icon-button settings-button" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="undo-strip" id="undo-strip" hidden><span>Last change saved</span><button class="text-button" id="undo-action">Undo</button></div>
+    <section id="calendar-panel" hidden aria-labelledby="calendar-title">
+      <div class="page-heading"><div><p class="date-line" id="calendar-period"></p><h1 id="calendar-title">Calendar</h1></div>
+        <div class="switcher"><button id="cal-week">Week</button><button id="cal-month">Month</button></div></div>
+      <div class="cal-nav"><button class="secondary" id="cal-prev" aria-label="Previous period">‹</button><button class="text-button" id="cal-now">Today</button><button class="secondary" id="cal-next" aria-label="Next period">›</button></div>
+      <div class="card cal-grid" id="cal-grid"></div><div class="section-heading"><h2 id="agenda-title"></h2></div><ul id="agenda" class="card item-list"></ul>
+    </section>
+    <section id="today-panel" hidden>
+      <div class="page-heading"><div><p class="date-line" id="today-date"></p><h1>Today</h1></div><button type="button" class="primary" id="today-log">Log progress</button></div>
+      <div class="section-heading"><h2>On your list</h2><button class="text-button" data-add="checklist">Add task</button></div>
+      <ul id="today-list" class="card item-list"></ul>
+      <div class="section-heading"><h2>Reminders</h2></div><ul id="reminder-list" class="card item-list"></ul>
+    </section>
+    <section id="week-panel" aria-labelledby="week-heading">
+      <div class="page-heading">
+        <div><p id="week-date" class="date-line"></p><h1 id="week-heading">This Week</h1></div>
+        <button class="primary" id="add-item" type="button"><svg><use href="#i-plus"/></svg>Add item</button>
+      </div>
+      <div class="card week-summary">
+        <div>
+          <h2>Week in progress</h2>
+          <p id="week-count"></p>
+        </div>
+        <strong id="week-percent" class="percent"></strong>
+        <progress id="week-progress" max="100" value="0" aria-label="Weekly completion"></progress>
+      </div>
+      <div id="banner" class="banner" hidden>
+        <svg><use href="#i-calendar"/></svg>
+        <p id="banner-copy"></p>
+        <button id="dismiss-banner" class="icon-button" type="button" aria-label="Dismiss week summary"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <section class="card coach-card" aria-labelledby="coach-label">
+        <div class="coach-bar">
+          <button id="coach-toggle" class="coach-toggle" type="button" aria-expanded="false" aria-controls="coach-body">
+            <span class="section-icon"><svg><use href="#i-pin"/></svg></span>
+            <span><span class="coach-title" id="coach-label">Coach Notes</span><span id="coach-source" class="coach-source">On-device coaching</span></span>
+            <svg class="coach-chevron"><use href="#i-chevron"/></svg>
+          </button>
+          <button id="refresh-coach" class="icon-button" type="button" aria-label="Refresh coach notes"><svg><use href="#i-refresh"/></svg></button>
+        </div>
+        <div id="coach-body" class="coach-body" hidden>
+          <details class="usage-guide"><summary>How to use Weekly</summary>
+            <label for="guide-search">What would you like to do?</label>
+            <input id="guide-search" type="search" placeholder="e.g. How do I set a reading timer?" maxlength="250" autocomplete="off">
+            <div id="guide-results"></div>
+          </details>
+          <div id="coach-advice"></div>
+        </div>
+      </section>
+      <section class="item-section" aria-labelledby="tasks-heading">
+        <div class="section-heading">
+          <h2 id="tasks-heading">Tasks</h2>
+          <button class="text-button" type="button" data-add="task"><svg><use href="#i-plus"/></svg>Add task</button>
+        </div>
+        <ul id="task-list" class="card item-list"></ul>
+      </section>
+      <section class="item-section" aria-labelledby="habits-heading">
+        <div class="section-heading">
+          <h2 id="habits-heading">Weekly Habits &amp; Limits</h2>
+          <button class="text-button" type="button" data-add="minimum"><svg><use href="#i-plus"/></svg>Add habit</button>
+        </div>
+        <ul id="habit-list" class="card item-list"></ul>
+      </section>
+      <section class="item-section" aria-labelledby="goals-heading">
+        <div class="section-heading">
+          <h2 id="goals-heading">Goals</h2>
+          <button class="text-button" type="button" data-add="goal"><svg><use href="#i-plus"/></svg>Add goal</button>
+        </div>
+        <ul id="goal-list" class="card item-list"></ul>
+      </section>
+      <section class="item-section"><div class="section-heading"><h2>Timers</h2><button class="text-button" data-add="timer">+ Add timer</button></div><ul class="card item-list" id="timer-list"></ul></section>
+      <section class="item-section" aria-labelledby="since-heading">
+        <div class="section-heading">
+          <h2 id="since-heading">Days since</h2>
+          <button class="text-button" type="button" data-add="since"><svg><use href="#i-plus"/></svg>Add tracker</button>
+        </div>
+        <ul id="since-list" class="card item-list"></ul>
+      </section>
+      <section class="item-section" aria-labelledby="checklist-heading">
+        <div class="section-heading">
+          <h2 id="checklist-heading">Checklist</h2>
+          <button class="text-button" type="button" data-add="checklist"><svg><use href="#i-plus"/></svg>Add task</button>
+        </div>
+        <ul id="checklist-list" class="card item-list"></ul>
+      </section>
+    </section>
+
+    <section id="progress-panel" aria-labelledby="progress-heading" hidden>
+      <div class="page-heading">
+        <div><p class="date-line">Your history</p><h1 id="progress-heading">Progress</h1></div>
+      </div>
+      <section class="card chart-card" aria-labelledby="chart-heading">
+        <div class="chart-heading"><h2 id="chart-heading">Weekly consistency</h2><span>Last 12 weeks</span></div>
+        <div id="chart"></div>
+      </section>
+      <section class="item-section" aria-labelledby="streak-heading">
+        <div class="section-heading"><h2 id="streak-heading">Habit streaks</h2></div>
+        <div id="streaks" class="card item-list"></div>
+        <p id="streak-legend" class="legend" hidden><span><i class="dot met"></i>Met</span><span><i class="dot missed"></i>Missed</span><span><i class="dot"></i>No record</span></p>
+      </section>
+      <section class="item-section" aria-labelledby="goal-progress-heading">
+        <div class="section-heading"><h2 id="goal-progress-heading">Goal progress</h2></div>
+        <div id="goal-progress" class="card item-list"></div>
+      </section>
+    </section>
+    <p id="storage-message" class="storage-message" role="alert" hidden></p>
+  </main>
+
+  <dialog id="item-dialog" aria-labelledby="item-heading">
+    <form id="item-form">
+      <div class="dialog-heading"><h2 id="item-heading">Add item</h2><button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+      <div class="form-fields">
+        <label>Title<input name="title" required maxlength="90" autocomplete="off" placeholder="e.g. Call the dentist"></label>
+        <label>Type<select name="type">
+          <option value="task">Weekly task</option><option value="timer">Activity timer</option><option value="checklist">Checklist task</option><option value="since">Days since</option><option value="minimum">At least · weekly habit</option>
+          <option value="maximum">At most · weekly boundary</option><option value="goal">Goal</option>
+        </select></label>
+        <label id="start-field" hidden>Count days from<input type="date" name="start"></label>
+        <label id="repeat-field">Repeat<select name="repeat"><option value="once">One-off</option><option value="weekly">Recurring weekly</option></select></label>
+        <p id="type-hint" class="hint"></p>
+        <div class="form-pair">
+          <label id="target-field" hidden><span id="target-label">Target</span><input name="target" type="number" inputmode="numeric" min="1" max="9999" step="1" value="1"></label>
+          <label id="cadence-field" hidden>Reset<select name="cadence"><option value="daily">Daily</option><option value="weekly" selected>Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
+        </div>
+        <label id="timer-mode-field" hidden>Timer rule<select name="timerMode"><option value="minimum">Time goal · at least</option><option value="maximum">Time limit · at most</option></select></label>
+        <label id="duration-field" hidden>Target in minutes<input name="minutes" type="number" min="1" max="1440" step="1" value="60"></label>
+        <label id="count-field" hidden>Current count<input name="count" type="number" inputmode="numeric" min="0" max="9999" step="1" value="0"></label>
+        <label id="unit-field" hidden>Unit <span class="hint">(optional)</span><input name="unit" maxlength="24" placeholder="e.g. pages, miles, sessions"></label>
+        <details id="item-options"><summary>Planning options</summary><div class="option-fields">
+          <label class="toggle-row"><span>Pin to Today</span><input name="pin" type="checkbox"></label>
+          <label id="pause-field" hidden>Pause goal until<input name="resumeOn" type="date"><small class="hint">Tracking resumes on this date. Clear it to resume today.</small></label>
+          <label id="due-field">Due date<input name="due" type="date"></label>
+          <label id="steps-field">Subtasks, one per line<textarea name="steps" rows="3" placeholder="Write résumé&#10;Submit application"></textarea></label>
+          <label id="activity-field">Linked activity<input name="activity" list="activity-names" maxlength="60" placeholder="e.g. Reading"><datalist id="activity-names"></datalist><small class="hint">Goals with the same activity and unit share logged progress.</small></label>
+          <label id="schedule-field">Goal schedule<select name="schedule"><option value="daily">Every day</option><option value="weekdays">Selected weekdays</option><option value="alternate">Every other day</option></select></label>
+          <fieldset id="weekdays-field"><legend>Active weekdays</legend><div id="weekday-options"></div></fieldset>
+          <label>Reminder time<input name="remindTime" type="time"></label>
+          <label>Remind me<select name="remindDay"><option value="-1">Every day</option><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></label>
+          <button id="calendar-export" class="secondary" type="button">Export saved calendar reminder</button>
+          <p class="hint">Reminders appear in Today. Enable notifications in Settings for Lock Screen alerts, or export a calendar reminder.</p>
+        </div></details>
+        <p id="item-error" class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-actions">
+        <button id="archive-item" class="text-button" type="button" hidden>Archive</button>
+        <button id="delete-item" class="text-button danger" type="button" hidden>Delete item</button>
+        <button id="save-item" class="primary" type="submit">Add item</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="log-dialog" aria-labelledby="log-heading"><form id="log-form">
+    <div class="dialog-heading"><h2 id="log-heading">Log progress</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+    <div class="form-fields">
+      <label>Item<select id="log-item" required></select></label>
+      <label>Date<input id="log-day" type="date" required></label>
+      <label id="log-amount-field">Amount to add or subtract (0 for a note only)<input id="log-amount" type="number" step="1" min="-9999" max="9999" value="1"></label>
+      <label id="log-restart-field" class="toggle-row"><span>Record a restart</span><input id="log-restart" type="checkbox"></label>
+      <label>Private note<textarea id="log-note" maxlength="1000" rows="3"></textarea></label>
+      <p class="hint">Notes stay on this device and in your backups.</p>
+      <p id="log-error" role="alert" class="form-error"></p>
+      <div id="log-history"></div>
+    </div><div class="dialog-actions"><button class="primary" id="log-save">Save check-in</button></div>
+  </form></dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-heading">
+    <div class="dialog-heading"><h2 id="settings-heading">Settings</h2><button class="icon-button" type="button" data-close aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="settings-content">
+      <section><h3>Notifications</h3>
+        <p class="hint">Get alerts on this iPhone for selected items. Scheduled titles and times are sent to the notification service and can appear on your Lock Screen.</p>
+        <button class="secondary" id="push-enable" type="button">Enable notifications</button>
+        <div id="push-options" hidden>
+          <label class="toggle-row">Timer targets and limits<input id="push-timers" type="checkbox"></label>
+          <label class="toggle-row">Due tasks<input id="push-due" type="checkbox"></label>
+          <label class="toggle-row">Due-date alert time<input id="push-time" type="time" value="09:00"></label>
+          <label class="toggle-row">Scheduled item reminders<input id="push-reminders" type="checkbox"></label>
+        </div>
+        <button class="secondary" id="push-test" type="button" hidden>Send test notification</button>
+        <button class="text-button" id="push-disable" type="button" hidden>Turn off</button>
+        <p class="hint" id="push-status" role="status"></p>
+      </section>
+      <section><h3>Archived items</h3><div id="archived-list"></div></section>
+      <section>
+        <h3>Coach</h3>
+        <label class="toggle-row"><span>Online coaching on refresh</span><input id="cloud-toggle" type="checkbox" role="switch"></label>
+        <p class="hint">Refreshing may send item titles, counts, and the latest eight weeks to your configured coach provider. Turn this off to keep coaching on this device.</p>
+      </section>
+      <section>
+        <h3>Week reset</h3>
+        <p class="hint">Weeks roll over on Monday at midnight. A simulation saves a practice snapshot and resets weekly items immediately.</p>
+        <button id="simulate-week" class="secondary" type="button">End week / simulate reset</button>
+      </section>
+      <section>
+        <h3>Backup</h3>
+        <p class="hint">Export your items, history, and settings. Import replaces the current data.</p>
+        <div class="backup-actions">
+          <button id="export-backup" class="secondary" type="button">Export JSON</button>
+          <button id="import-backup" class="secondary" type="button">Import JSON</button>
+          <input id="backup-file" type="file" accept=".json,application/json" hidden>
+        </div>
+        <p id="settings-message" class="hint" role="status" hidden></p>
+      </section>
+    </div>
+  </dialog>
+  <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+</body>
+</html>
