@@ -295,3 +295,12 @@ html {-webkit-text-size-adjust:100%}
 @media(max-width:370px){
   .shell,.topbar-inner {margin-inline:max(12px,env(safe-area-inset-left))}
 }
+
+/* Dialogs: true full-width bottom sheet on phones; paired fields stack when narrow. */
+.form-pair {flex-wrap:wrap}
+.form-pair > * {flex:1 1 150px}
+@media(max-width:700px){
+  dialog {width:100%;max-width:none;margin:auto 0 0;max-height:calc(100dvh - 12px - env(safe-area-inset-top))}
+  .form-fields,.settings-content {padding-inline:max(16px,env(safe-area-inset-left))}
+  .dialog-heading {padding-inline:max(18px,env(safe-area-inset-left)) 8px}
+}
