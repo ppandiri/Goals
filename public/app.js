@@ -264,12 +264,32 @@ function tally(id, delta) {
 }
 
 function renderList(id, items, placeholder) {
-  $(id).replaceChildren(...(items.length ? items.map(renderItem) : [emptyRow('li', ...placeholder)]));
+  const list = $(id);
+  const section = list.closest('#week-panel .item-section');
+  if (section) section.hidden = !items.length;
+  list.replaceChildren(...(items.length ? items.map(renderItem) : section ? [] : [emptyRow('li', ...placeholder)]));
 }
 
 function renderWeek() {
   const score = weeklyScore(state);
-  $('week-date').textContent = weekLabel(state.week);
+  $('week-heading').textContent = weekLabel(state.week);
+  $('week-start').hidden = state.items.length > 0;
+  $('score-line').hidden = !score.total;
+  const days = Array.from({length:7}, (_, index) => {
+    const day = shiftDay(state.week, index);
+    const cell = button('week-day', '', '', () => {
+      calendarDay = day;
+      calendarMode = 'week';
+      setScreen('calendar');
+      $('calendar-tab').focus({preventScroll:true});
+    });
+    cell.setAttribute('aria-label', 'View ' + displayDate(day,{weekday:'long',month:'long',day:'numeric'}));
+    if (day === TODAY()) cell.setAttribute('aria-current','date');
+    cell.append(element('span','weekday-name',displayDate(day,{weekday:'short'})),
+      element('strong','weekday-number',displayDate(day,{day:'numeric'})));
+    return cell;
+  });
+  $('week-days').replaceChildren(...days);
   $('week-count').textContent = score.total
     ? score.met + ' of ' + score.total + ' check-ins met'
     : 'Add an item to start tracking.';
